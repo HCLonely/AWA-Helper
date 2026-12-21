@@ -32,7 +32,25 @@ font.red { color: #af453a; }
   #log-area { padding: 12px; }
 }
 
-#community-event-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.achievement-settings { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--app-border); }
+.achievement-settings .section-header { margin-bottom: 6px; }
+#achievement-count { color: var(--app-accent); font-size: 14px; margin-left: 6px; }
+.achievement-hint, #achievement-feedback { margin: 0; font-size: 13px; color: var(--app-muted); }
+#achievement-feedback:not(:empty) { margin-top: 12px; }
+#achievement-feedback.error { color: #af453a; }
+#achievement-retry[hidden] { display: none; }
+#achievement-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; margin-top: 12px; }
+.achievement-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 0; border-top: 1px solid var(--app-border); cursor: pointer; font-size: 14px; font-weight: 600; }
+.achievement-option small { display: block; margin-top: 3px; color: var(--app-muted); font-weight: 400; font-size: 12px; }
+.achievement-option input { appearance: none; flex: none; margin: 0; width: 40px; height: 24px; padding: 3px; border: 0; border-radius: 16px; background: #79879b; cursor: pointer; }
+.achievement-option input::before { content: ""; display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.achievement-option input:checked { background: var(--app-accent); }
+.achievement-option input:checked::before { transform: translateX(16px); }
+.achievement-option input:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 800px) { #achievement-targets { grid-template-columns: minmax(0, 1fr); } }
+@media (forced-colors: active) { .achievement-option input { appearance: auto; } }
+
+#achievement-fields, #community-event-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .community-event-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
 .community-event-grid > div { min-width: 0; }
 .community-event-grid label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; }

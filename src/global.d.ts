@@ -8,6 +8,7 @@ import { AxiosRequestConfig } from 'axios';
 import type { I18n } from 'i18n';
 import type WebSocket from 'ws';
 import { Logger } from './tools';
+import type { AchievementTarget } from './core/Achievement/catalog';
 
 declare global {
   interface Array<T> {
@@ -70,7 +71,8 @@ findLast(
       }
       achievement?: {
         enable?: boolean;
-        cron?: string
+        cron?: string;
+        targets?: AchievementTarget[]
       }
       artifacts?: Array<{
         cron: string;

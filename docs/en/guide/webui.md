@@ -8,6 +8,12 @@ The management panel stays hidden while login is being verified. Sign in again i
 
 The home page can start or stop Helper (DailyQuest) and Achievement, show status, open logs, update the program, or stop Manager. An accepted start request does not mean the job has completed; check its status and logs for the result.
 
+## Choose automatic achievements
+
+Use the switches under **AWA-Achievement Control** on the home page. By default, only the four achievements for changing your border and avatar daily for a week or monthly for a year are on. You can also enable using 25 different borders, either Twitch viewing achievement, and reading 1,000 news articles.
+
+Changes save automatically and take effect on the next manual or scheduled achievement run. **Turn all off** skips the entire achievement job. **Restore defaults** selects the original four. These switches leave the schedule and daily quests unchanged.
+
 ## Edit Settings
 
 1. Sign in to the WebUI, then open settings.

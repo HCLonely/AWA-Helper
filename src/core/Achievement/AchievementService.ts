@@ -1,6 +1,6 @@
 /**
  * @file src/core/Achievement/AchievementService.ts
- * @description 编排头像、边框和 Twitch 时长等成就任务，并持久化成就操作历史。
+ * @description 编排头像、边框、新闻阅读和 Twitch 时长等成就任务，并持久化成就操作历史。
  */
 import { trackRunStep } from '../Manager/RunHistory';
 import type { TaskOutcome } from '../TaskOutcome';
@@ -15,62 +15,30 @@ import { TwitchClient } from '../../client/Twitch/TwitchClient';
 import type { TwitchChannelTrackingInfo } from '../../client/Twitch/types';
 import chalk from 'chalk';
 import * as fs from 'fs';
+import { dirname } from 'path';
 import { atomicWriteFileSync } from '../../tools/config/YamlConfig';
+import { readNewsArticles } from './readNewsArticles';
+import { achievementCatalog, defaultAchievementTargets, type AchievementTarget } from './catalog';
+
+type AchievementName = typeof achievementCatalog[AchievementTarget];
 
 export class AchievementService {
   awa: AWAApiClient;
   twitch!: TwitchClient | null;
   twitchCookie?: string;
   private readonly proxy?: proxy;
-  availableAchievements: Array<string> = [
-    'Use 25 different borders',
-    'Change your border once a day for a week',
-    'Change your border once a month for a year',
-    'Change your avatar items every day for a week',
-    'Change your avatar once a month for 1 year',
-    'Watch 1000 Hours of Twitch.tv on Hive channels',
-    'Watch 1000 Hours of Twitch.tv on Nexus channels'
-  ];
+  availableAchievements: AchievementName[];
   Achievements!: Array<Achievement>;
-  achievement2action: {
-    [key in typeof this.availableAchievements[number]]: (signal?: AbortSignal) => Promise<TaskOutcome>;
-  } = {
-      /**
-       * 处理当前映射项的回调逻辑。
-       * @returns `Promise<void>`，异步操作完成后兑现，不携带结果值。
-       */
-      'Use 25 different borders': (signal) => this.border25(signal),
-      /**
-       * 处理当前映射项的回调逻辑。
-       * @returns `Promise<void>`，异步操作完成后兑现，不携带结果值。
-       */
-      'Change your border once a day for a week': (signal) => this.onceADayForAWeek('border', signal),
-      /**
-       * 处理当前映射项的回调逻辑。
-       * @returns `Promise<void>`，异步操作完成后兑现，不携带结果值。
-       */
-      'Change your border once a month for a year': (signal) => this.onceAMonthForAYear('border', signal),
-      /**
-       * 处理当前映射项的回调逻辑。
-       * @returns `Promise<void>`，异步操作完成后兑现，不携带结果值。
-       */
-      'Change your avatar items every day for a week': (signal) => this.onceADayForAWeek('avatar', signal),
-      /**
-       * 处理当前映射项的回调逻辑。
-       * @returns `Promise<void>`，异步操作完成后兑现，不携带结果值。
-       */
-      'Change your avatar once a month for 1 year': (signal) => this.onceAMonthForAYear('avatar', signal),
-      /**
-       * 处理当前映射项的回调逻辑。
-       * @returns `Promise<void>`，异步操作完成后兑现，不携带结果值。
-       */
-      'Watch 1000 Hours of Twitch.tv on Hive channels': () => this.addWatchTwitch('hive'),
-      /**
-       * 处理当前映射项的回调逻辑。
-       * @returns `Promise<void>`，异步操作完成后兑现，不携带结果值。
-       */
-      'Watch 1000 Hours of Twitch.tv on Nexus channels': () => this.addWatchTwitch('nexus')
-    };
+  achievement2action: Record<AchievementName, (signal?: AbortSignal) => Promise<TaskOutcome>> = {
+    [achievementCatalog.border25]: (signal) => this.border25(signal),
+    [achievementCatalog.borderWeekly]: (signal) => this.onceADayForAWeek('border', signal),
+    [achievementCatalog.borderMonthly]: (signal) => this.onceAMonthForAYear('border', signal),
+    [achievementCatalog.avatarWeekly]: (signal) => this.onceADayForAWeek('avatar', signal),
+    [achievementCatalog.avatarMonthly]: (signal) => this.onceAMonthForAYear('avatar', signal),
+    [achievementCatalog.twitchHive]: () => this.addWatchTwitch('hive'),
+    [achievementCatalog.twitchNexus]: () => this.addWatchTwitch('nexus'),
+    [achievementCatalog.readNews]: (signal) => readNewsArticles(this.awa, dirname(this.actionHistoryPath), signal)
+  };
   incompletedAchievements: Array<string> = [];
   userAvatarInfo: userAvatarInfo | null = null;
   actionHistoryPath: string = 'data/achievement/action-history.json';
@@ -84,11 +52,12 @@ export class AchievementService {
 
   /**
    * 初始化 AchievementService 实例。
-   * @param options - 创建实例或执行操作所需的配置选项，类型为 `{ awaCookie: string; proxy?: proxy; awaHost: string; twitchCookie?: string; userAgent?: string; }`。
+   * @param options - 当前会话与启用的成就。省略 targets 时只执行边框和头像的每周、每月成就。
    */
   constructor({
-    awaCookie, proxy, awaHost, twitchCookie, userAgent, logRequests
+    awaCookie, proxy, awaHost, twitchCookie, userAgent, logRequests, targets = defaultAchievementTargets
   }: {
+    targets?: readonly AchievementTarget[];
     awaCookie: string;
     proxy?: proxy;
     awaHost: string;
@@ -97,6 +66,9 @@ export class AchievementService {
     logRequests?: boolean
   }) {
     this.proxy = proxy;
+    // 按操作定义顺序匹配，确保每日更换任务先于每月任务判断，关闭的成就不参与互斥。
+    const selected = new Set(targets.map((key) => achievementCatalog[key]));
+    this.availableAchievements = (Object.keys(this.achievement2action) as AchievementName[]).filter((name) => selected.has(name));
     this.awa = new AWAApiClient({
       cookie: awaCookie,
       proxy,
@@ -194,30 +166,43 @@ export class AchievementService {
     // addLog('开始匹配可操作的成就', TaskStatus.RUNNING);
 
     const outcomes: TaskOutcome[] = [];
+    const runAction = async (name: AchievementName): Promise<void> => {
+      new Logger(`${time()}${__('doingAchievement', chalk.yellow(name))}`);
+      const outcome = await trackRunStep(name, () => this.achievement2action[name](signal));
+      outcomes.push(outcome);
+      new Logger(`${time()}${__('achievementActionResult', name, __(`jobStatus_${outcome.status}`))}`);
+    };
     this.userAvatarInfo = null;
     this.incompletedAchievements.length = 0;
     for (const availableAchievement of this.availableAchievements) {
       const achievement = this.Achievements.find((achievement) => achievement.description === availableAchievement && !achievement.completed);
       if (achievement) {
         this.incompletedAchievements.push(availableAchievement);
-        new Logger(`${time()}${__('doingAchievement', chalk.yellow(availableAchievement))}`);
         if (signal?.aborted) {
           return {
             status: 'cancelled'
           };
         }
-        const outcome = await trackRunStep(availableAchievement, () => this.achievement2action[availableAchievement](signal));
-        outcomes.push(outcome);
-        new Logger(`${time()}${__('achievementActionResult', availableAchievement, __(`jobStatus_${outcome.status}`))}`);
+        if (availableAchievement !== achievementCatalog.readNews) {
+          await runAction(availableAchievement);
+        }
       }
     }
-    await this.watchTwitch(signal);
+    // 先完成头像、边框操作及频道匹配，再并行执行两项需要长时间等待的任务。
+    await Promise.all([
+      this.watchTwitchStatus.type.size > 0 && this.watchTwitch(signal),
+      this.incompletedAchievements.includes(achievementCatalog.readNews) && runAction(achievementCatalog.readNews)
+    ]);
     new Logger(`${time()}${__('achievementActionableCount', String(this.incompletedAchievements.length))}`);
     new Logger(`${time()}${__('doneMatch', chalk.yellow('Achievements'))}`);
     if (signal?.aborted) {
       return {
         status: 'cancelled'
       };
+    }
+    const partial = outcomes.find((outcome) => outcome.status === 'partial');
+    if (partial) {
+      return partial;
     }
     if (outcomes.some((outcome) => outcome.status === 'failed')) {
       return {
@@ -363,14 +348,14 @@ export class AchievementService {
    * @returns `Promise<TaskOutcome>`，异步操作完成后兑现，不携带结果值。
    */
   async onceAMonthForAYear(type: 'border' | 'avatar', signal?: AbortSignal): Promise<TaskOutcome> {
-    if (type === 'border' && this.incompletedAchievements.includes('Change your border once a day for a week')) {
-      new Logger(`${time()}${__('borderOnceADayForAWeekExist', chalk.blue('Change your border once a day for a week'))}`);
+    if (type === 'border' && this.incompletedAchievements.includes(achievementCatalog.borderWeekly)) {
+      new Logger(`${time()}${__('borderOnceADayForAWeekExist', chalk.blue(achievementCatalog.borderWeekly))}`);
       return {
         status: signal?.aborted ? 'cancelled' : 'skipped'
       };
     }
-    if (type === 'avatar' && this.incompletedAchievements.includes('Change your avatar items every day for a week')) {
-      new Logger(`${time()}${__('avatarOnceADayForAYearExist', chalk.blue('Change your avatar items every day for a week'))}`);
+    if (type === 'avatar' && this.incompletedAchievements.includes(achievementCatalog.avatarWeekly)) {
+      new Logger(`${time()}${__('avatarOnceADayForAYearExist', chalk.blue(achievementCatalog.avatarWeekly))}`);
       return {
         status: signal?.aborted ? 'cancelled' : 'skipped'
       };
@@ -496,7 +481,7 @@ export class AchievementService {
         if (Date.now() >= nextGoalCheck) {
           const achievements = await this.awa.achievement.getAll();
           for (const type of this.watchTwitchStatus.type) {
-            const description = `Watch 1000 Hours of Twitch.tv on ${type === 'hive' ? 'Hive' : 'Nexus'} channels`;
+            const description = type === 'hive' ? achievementCatalog.twitchHive : achievementCatalog.twitchNexus;
             if (achievements.some((achievement) => achievement.description === description && achievement.completed)) {
               this.watchTwitchStatus.type.delete(type);
             }

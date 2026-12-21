@@ -64,6 +64,7 @@ manager:
   achievement:
     enable: false
     cron: '0 14 * * *'
+    targets: [borderWeekly, borderMonthly, avatarWeekly, avatarMonthly]
   artifacts:
     - cron: '7 29 9 * * 1'
       ids: [636, 17056, 30235]
@@ -71,7 +72,9 @@ manager:
 
 - `secret` is the Manager API secret. When left empty, it is generated on first launch. A value shorter than 16 characters produces a security warning but is still accepted.
 - `dailyQuest.cron` accepts five fields (minute, hour, day, month, weekday) or six fields (with seconds first). An empty string disables scheduled DailyQuest runs; also remove any legacy `managerServer.cron` / `corn` to prevent fallback to the old schedule. Schedules use the process environment's time zone.
-- `achievement.enable` controls scheduled achievement tasks.
+- `achievement.enable` controls scheduling. Set `achievement.targets` on the [WebUI home page](/en/guide/webui#choose-automatic-achievements) to select achievements for manual and scheduled runs. Omitting it enables the four defaults shown above. Set it to `[]` to turn all off. Other choices are `border25`, `twitchHive`, `twitchNexus`, and `readNews`.
+  - With `readNews` enabled, accounts that have yet to unlock `Read 1000 News Articles` start at page 35 and count down, reading up to two pages and 30 articles per local calendar day. The task waits 1–3 minutes between articles and resumes from saved progress if restarted the same day. Schedule it once a day and allow about 90 minutes for 30 articles.
+  - After reading page 1, the task stops reading and checks the achievement again. If it is still incomplete, the task logs a warning and sends a one-time notification when `pusher.enable` is on. Failed notifications are retried on the next achievement run.
 - `artifacts` accepts multiple artifact ID and switch-time configurations. Each `ids` array must contain exactly three distinct positive integers. Allow at least 24 hours between two artifact changes.
 
 For example, `3 30 14,21 * * *` runs every day at `14:30:03` and `21:30:03`; `0 14 * * *` means `14:00:00` daily. Each scheduled trigger stops the same job before starting a new run. Choose intervals and `timeout` based on actual runtime to avoid restarting unfinished tasks.

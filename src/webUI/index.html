@@ -181,6 +181,24 @@
         <img inline src="static/icons/stop-circle.svg" alt=""> <span data-i18n="stopAWAAchievement">终止AWA-Achievement</span>
       </button>
     </div>
+    <section class="achievement-settings" aria-labelledby="achievement-targets-title">
+      <fieldset id="achievement-fields" disabled aria-labelledby="achievement-targets-title">
+        <div class="section-header">
+          <h2 class="section-title" id="achievement-targets-title">
+            <span data-i18n="achievementTargets">自动完成成就</span>
+            <span id="achievement-count"></span>
+          </h2>
+          <div class="btn-group-custom">
+            <button type="button" class="btn btn-outline-primary" id="achievement-defaults" data-i18n="achievementDefaults">恢复默认</button>
+            <button type="button" class="btn" id="achievement-clear" data-i18n="achievementClear">全部关闭</button>
+          </div>
+        </div>
+        <p class="achievement-hint" data-i18n="achievementHint">关闭的成就将被忽略。更改自动保存，下次启动成就任务时生效。</p>
+        <div id="achievement-targets"></div>
+      </fieldset>
+      <p id="achievement-feedback" role="status" aria-live="polite"></p>
+      <button type="button" class="btn btn-outline-primary" id="achievement-retry" hidden data-i18n="achievementRetry">重新加载</button>
+    </section>
   </div>
   <!-- 日志展示区域 -->
   <div class="button-section">

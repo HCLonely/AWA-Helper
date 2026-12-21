@@ -3,6 +3,7 @@
  * @description 合并默认配置，并校验端口、任务开关、密钥和嵌套配置字段。
  */
 import * as cron from 'node-cron';
+import { isAchievementSelection } from '../../core/Achievement/catalog';
 
 const allowedAwaQuests = new Set(['getStarted', 'dailyQuest', 'dailyQuestOld', 'battlePass', 'timeOnSite', 'watchTwitch', 'steamQuest']);
 const allowedDailyQuestTypes = new Set(['click', 'visitLink', 'openLink', 'changeBorder', 'changeAvatar', 'viewNews', 'sharePost', 'replyPost']);
@@ -211,6 +212,9 @@ const validateHelperConfig = (value: unknown): Array<string> => {
           errors.push('manager.achievement must be an object');
         } else {
           validateBoolean('manager.achievement.enable', value.manager.achievement.enable);
+          if (value.manager.achievement.targets !== undefined && !isAchievementSelection(value.manager.achievement.targets)) {
+            errors.push('manager.achievement.targets must be an array of distinct supported achievement keys');
+          }
           if (value.manager.achievement.cron !== undefined && typeof value.manager.achievement.cron !== 'string') {
             errors.push('manager.achievement.cron must be a string');
           } else if (value.manager.achievement.enable === true && (typeof value.manager.achievement.cron !== 'string' || !cron.validate(value.manager.achievement.cron))) {

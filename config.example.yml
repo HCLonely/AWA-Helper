@@ -36,6 +36,7 @@ manager:
   achievement:
     enable: false # 是否启用Achievement定时任务
     cron: '0 14 * * *'
+    targets: [borderWeekly, borderMonthly, avatarWeekly, avatarMonthly] # 在 WebUI 首页选择自动完成的成就，[] 表示全部关闭
   artifacts: # 定时更换遗物
     - cron: '7 29 9 * * 1' # 写法格式同上
       ids: [636, 17056, 30235]

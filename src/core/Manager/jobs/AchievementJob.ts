@@ -34,12 +34,24 @@ class AchievementJob implements Job {
     if (signal.aborted) {
       return false;
     }
-    const appConfig = loadConfig(this.configPath).raw;
+    const {
+      raw: appConfig, manager
+    } = loadConfig(this.configPath);
+    const {
+      targets
+    } = manager.achievement;
+    if (!targets.length) {
+      return {
+        status: 'skipped',
+        message: __('achievementNoneEnabled')
+      };
+    }
     if (!appConfig.awaCookie) {
       throw new Error('awaCookie is not configured');
     }
     const commitCookie = createCookieCommit(this.configPath, appConfig.awaCookie);
     this.service = new AchievementService({
+      targets,
       awaCookie: appConfig.awaCookie,
       awaHost: appConfig.awaHost,
       twitchCookie: appConfig.twitchCookie,

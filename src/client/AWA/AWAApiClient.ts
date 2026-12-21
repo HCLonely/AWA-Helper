@@ -6,7 +6,7 @@ import type { userAvatarInfo } from '../../types/achievement';
 import { AWAContext, type AWAContextOptions } from './AWAContext';
 import {
   claimQuestAward, completeGetStartedItem, getAchievements, getAvailableStreams, getAvatarItems, getControlCenter,
-  getTwitchBonus, openPage, recordPostView, recordPromotionView, refreshSession, replyPost, saveAvatar,
+  getNewsPostIds, getTwitchBonus, openPage, recordPostView, recordPromotionView, refreshSession, replyPost, saveAvatar,
   sendTimeOnSiteTrack, sendTwitchTrack, sharePost, verifySession
 } from './APIs';
 import { CommunityEventAPI, SteamQuestAPI } from './APIs/steam';
@@ -98,6 +98,8 @@ export class AWAApiClient {
        * @returns `Promise<string>`，openPage 获取或生成的文本内容。
        */
       openPage: (link: string) => openPage(this.context, link),
+      /** 获取指定页的新闻帖子 ID，按接口顺序返回。 */
+      getNewsPostIds: (page: number) => getNewsPostIds(this.context, page),
       /**
        * 记录帖子浏览。
        * @param postId - 目标资源的唯一标识，类型为 `string`。

@@ -7,9 +7,10 @@ import chalk from 'chalk';
 import { Logger } from '../logging';
 import { time } from '../common';
 
-export const push = async (message: string): Promise<void> => {
+/** 仅在推送平台返回成功状态时返回 true，便于调用方记录一次性提醒。 */
+export const push = async (message: string): Promise<boolean> => {
   if (!globalThis.pusher?.enable) {
-    return;
+    return false;
   }
   const logger = new Logger(`${time()}${__('pushing')}`, false);
   const options: pushOptions = {
@@ -31,10 +32,11 @@ export const push = async (message: string): Promise<void> => {
   });
   if ((result.result?.status || 0) >= 200 && result.result.status < 300) {
     logger.log(chalk.green(__('pushSuccess')));
-    return;
+    return true;
   }
   logger.log(chalk.red(__('pushFailed')));
   new Logger(result.result);
+  return false;
 };
 
 type ReportValue = Record<string, string | number>;

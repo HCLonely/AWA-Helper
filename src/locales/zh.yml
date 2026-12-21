@@ -346,6 +346,25 @@ updateAWAHelper: 更新AWA-Helper
 stopAWAManager: 终止AWA-Manager
 installCookieScript: 安装Cookie同步脚本
 awaAchievementControl: AWA-Achievement 控制
+achievementTargets: 自动完成成就
+achievementHint: 关闭的成就将被忽略。更改自动保存，下次启动成就任务时生效。
+achievementDefaults: 恢复默认
+achievementClear: 全部关闭
+achievementLoading: 正在读取成就设置…
+achievementSaving: 正在保存…
+achievementSaved: 已保存成就设置。
+achievementNoneEnabled: 所有成就均已关闭，运行时将跳过成就任务。
+achievementLoadFailed: 无法读取成就设置，请重试。
+achievementSaveFailed: 保存失败，已恢复上次的选择，请重试。
+achievementRetry: 重新加载
+achievementTarget_border25: 使用 25 种不同的边框
+achievementTarget_borderWeekly: 连续一周每天更换边框
+achievementTarget_borderMonthly: 连续一年每月更换边框
+achievementTarget_avatarWeekly: 连续一周每天更换头像装扮
+achievementTarget_avatarMonthly: 连续一年每月更换头像
+achievementTarget_twitchHive: 观看 Hive 频道的 Twitch 直播 1000 小时
+achievementTarget_twitchNexus: 观看 Nexus 频道的 Twitch 直播 1000 小时
+achievementTarget_readNews: 阅读 1000 篇新闻
 startAWAAchievement: 启动AWA-Achievement
 viewLogs: 查看日志
 stopAWAAchievement: 终止AWA-Achievement
@@ -416,6 +435,9 @@ serverStopped: '[Server] WebUI 服务已停止'
 achievementInitializing: '[Achievement] 正在初始化 AWA 会话和成就列表'
 achievementCatalogLoaded: '[Achievement] 已加载 %s 个成就'
 achievementActionableCount: '[Achievement] 可操作的未完成成就：%s 个'
+achievementNewsPage: '[Achievement] 已获取新闻第 %s 页，今日共选中 %s 篇'
+achievementNewsViewed: '[Achievement] 已浏览新闻 %s，今日进度 %s/%s'
+achievementNewsExhausted: '新闻已浏览至第 1 页，成就「%s」仍未完成。已停止自动浏览，请查看成就进度。'
 achievementTwitchSkippedNoCookie: '[Achievement] 未配置 Twitch Cookie，跳过 Twitch 跟踪'
 achievementTwitchSkippedNoMatch: '[Achievement] 没有匹配的未完成成就，跳过 Twitch 跟踪'
 achievementTwitchSkippedCancelled: '[Achievement] 任务已取消，跳过 Twitch 跟踪'

@@ -338,6 +338,17 @@ updateAWAHelper: Update AWA-Helper
 stopAWAManager: Stop AWA-Manager
 installCookieScript: Install Cookie Sync Script
 awaAchievementControl: AWA-Achievement Control
+achievementTargets: Automatic achievements
+achievementHint: Disabled achievements are skipped. Changes are saved automatically and take effect on the next achievement run.
+achievementDefaults: Restore defaults
+achievementClear: Turn all off
+achievementLoading: Loading achievement settings…
+achievementSaving: Saving…
+achievementSaved: Achievement settings saved.
+achievementNoneEnabled: All achievements are off. The achievement job will be skipped.
+achievementLoadFailed: Could not load achievement settings. Please try again.
+achievementSaveFailed: Could not save. Your previous selection has been restored. Please try again.
+achievementRetry: Reload
 startAWAAchievement: Start AWA-Achievement
 viewLogs: View Logs
 stopAWAAchievement: Stop AWA-Achievement
@@ -408,6 +419,9 @@ serverStopped: '[Server] WebUI server stopped'
 achievementInitializing: '[Achievement] Initializing AWA session and achievement catalog'
 achievementCatalogLoaded: '[Achievement] Loaded %s achievement(s)'
 achievementActionableCount: '[Achievement] Actionable incomplete achievements: %s'
+achievementNewsPage: '[Achievement] Loaded news page %s, selected %s articles so far today'
+achievementNewsViewed: '[Achievement] Viewed news post %s, daily progress %s/%s'
+achievementNewsExhausted: 'All news through page 1 has been read, but “%s” is still incomplete. Automatic reading has stopped. Please check your achievement progress.'
 achievementTwitchSkippedNoCookie: '[Achievement] Twitch tracking skipped: Twitch cookie is not configured'
 achievementTwitchSkippedNoMatch: '[Achievement] Twitch tracking skipped: no matching incomplete achievement'
 achievementTwitchSkippedCancelled: '[Achievement] Twitch tracking skipped: job was cancelled'

@@ -5,6 +5,7 @@
 import * as fs from 'fs';
 import { join } from 'path';
 import type { NormalizedManagerConfig } from './types';
+import { defaultAchievementTargets } from '../../core/Achievement/catalog';
 
 /**
  * 规范化 Manager 配置。
@@ -36,7 +37,8 @@ const normalizeManagerConfig = (value: config): Omit<NormalizedManagerConfig, 's
       enable: current?.achievement?.enable ?? (
         fs.existsSync(join('data', 'achievement', 'enabled'))
       ),
-      cron: current?.achievement?.cron || '0 14 * * *'
+      cron: current?.achievement?.cron || '0 14 * * *',
+      targets: current?.achievement?.targets ?? [...defaultAchievementTargets]
     },
     artifacts
   };

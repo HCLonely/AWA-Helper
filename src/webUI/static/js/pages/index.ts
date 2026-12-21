@@ -225,15 +225,117 @@
     });
   }
 
+  let achievementStatus: JobStatus = 'idle';
+  let savingAchievements = false;
   function updateAchievementControls(status: JobStatus): void {
+    achievementStatus = status;
     const running = status === 'running';
     const stopping = status === 'stopping';
     dom('.awa-achievement-start')
-      .prop('disabled', running || stopping)
-      .toggleClass('disabled', running || stopping);
+      .prop('disabled', running || stopping || savingAchievements)
+      .toggleClass('disabled', running || stopping || savingAchievements);
     dom('.awa-achievement-stop')
       .prop('disabled', !running)
       .toggleClass('disabled', !running);
+  }
+
+  /** 开关只改变下次运行的成就列表，与定时调度开关相互独立。 */
+  function initAchievementTargets(secret: string): void {
+    const url = '/api/achievement/targets';
+    const options = {
+      headers: authorization(secret),
+      timeout: 10000
+    };
+    const fields = document.querySelector<HTMLFieldSetElement>('#achievement-fields')!;
+    const list = document.querySelector<HTMLElement>('#achievement-targets')!;
+    const count = document.querySelector<HTMLElement>('#achievement-count')!;
+    const feedback = document.querySelector<HTMLElement>('#achievement-feedback')!;
+    const retry = document.querySelector<HTMLButtonElement>('#achievement-retry')!;
+    const defaults = document.querySelector<HTMLButtonElement>('#achievement-defaults')!;
+    const clear = document.querySelector<HTMLButtonElement>('#achievement-clear')!;
+    const switches = new Map<string, HTMLInputElement>();
+    let saved: string[] = [];
+    let initial: string[] = [];
+
+    function display(targets: string[]): void {
+      switches.forEach((input, key) => {
+        input.checked = targets.includes(key);
+      });
+      count.textContent = `${targets.length} / ${switches.size}`;
+      clear.disabled = !targets.length;
+      defaults.disabled = targets.length === initial.length && initial.every((key) => targets.includes(key));
+    }
+    async function save(targets: string[]): Promise<void> {
+      savingAchievements = true;
+      fields.disabled = true;
+      updateAchievementControls(achievementStatus);
+      display(targets);
+      feedback.classList.remove('error');
+      feedback.textContent = __('achievementSaving');
+      try {
+        await axios.put(url, {
+          targets
+        }, options);
+        saved = targets;
+        feedback.textContent = __(targets.length ? 'achievementSaved' : 'achievementNoneEnabled');
+      } catch {
+        display(saved);
+        feedback.classList.add('error');
+        feedback.textContent = __('achievementSaveFailed');
+      } finally {
+        fields.disabled = false;
+        savingAchievements = false;
+        updateAchievementControls(achievementStatus);
+      }
+    }
+    async function load(): Promise<void> {
+      retry.hidden = true;
+      feedback.classList.remove('error');
+      feedback.textContent = __('achievementLoading');
+      try {
+        const {
+          data
+        } = await axios.get<{ catalog: Record<string, string>; defaults: string[]; targets: string[] }>(url, options);
+        initial = data.defaults;
+        saved = data.targets;
+        switches.clear();
+        list.replaceChildren();
+        for (const [key, description] of Object.entries(data.catalog)) {
+          const label = document.createElement('label');
+          label.className = 'achievement-option';
+          const text = document.createElement('span');
+          text.textContent = description;
+          if (lang === 'zh') {
+            const original = document.createElement('small');
+            original.textContent = description;
+            text.textContent = __(`achievementTarget_${key}`);
+            text.append(original);
+          }
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.setAttribute('role', 'switch');
+          input.value = key;
+          switches.set(key, input);
+          label.append(text, input);
+          list.append(label);
+        }
+        display(saved);
+        fields.disabled = false;
+        feedback.textContent = saved.length ? '' : __('achievementNoneEnabled');
+      } catch {
+        feedback.classList.add('error');
+        feedback.textContent = __('achievementLoadFailed');
+        retry.hidden = false;
+      }
+    }
+    list.addEventListener('change', () => {
+      const selected = Array.from(switches.keys()).filter((key) => switches.get(key)?.checked);
+      void save(selected);
+    });
+    defaults.addEventListener('click', () => void save(initial));
+    clear.addEventListener('click', () => void save([]));
+    retry.addEventListener('click', load);
+    void load();
   }
   async function refreshAchievementStatus(secret: string): Promise<void> {
     try {
@@ -426,5 +528,6 @@
   if (managerServerSecret) {
     getStatus(managerServerSecret);
     refreshAchievementStatus(managerServerSecret);
+    initAchievementTargets(managerServerSecret);
   }
 })();

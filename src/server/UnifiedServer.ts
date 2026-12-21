@@ -6,6 +6,7 @@ import { communityEventFilePath, readCommunityEventData, saveCommunityEventData 
 import { AWAApiClient } from '../client/AWA/AWAApiClient';
 import { fetchCommunityEventMetadata, isCommunityEventActive, matchCommunityEventMetadata, parseCommunityEventMetadataList, validateCommunityEventSource, COMMUNITY_EVENT_SOURCES } from '../client/AWA/communityEventMetadata';
 import { Diagnostics } from '../core/Manager/Diagnostics';
+import { achievementCatalog, defaultAchievementTargets, isAchievementSelection } from '../core/Achievement/catalog';
 import { Scheduler } from '../core/Manager/Scheduler';
 import { formatLogValue } from '../tools/logging/sanitize';
 import { readLogPage } from '../tools/logging/LogPage';
@@ -22,6 +23,7 @@ import type { Server } from 'http';
 import { parse as parseYaml } from 'yaml';
 import { atomicWriteFileSync, updateYamlFieldsSync, validateYaml } from '../tools/config/YamlConfig';
 import { defaultConfig } from '../tools/config/ConfigLoader';
+import { getRunConfiguration } from '../tools/config/RunConfiguration';
 import { deepMerge, validateHelperConfig } from '../tools/config/ConfigSchema';
 import type { LoadedConfig } from '../tools/config/types';
 import type { JobName } from '../core/Manager/Job';
@@ -421,6 +423,48 @@ class UnifiedServer {
       res.json({
         status: 'success'
       });
+    });
+
+    // 首页仅收发成就选项，不把包含 Cookie 和密钥的整个配置交给浏览器。
+    app.get('/api/achievement/targets', (req, res) => {
+      if (!authenticate(req, res)) {
+        return;
+      }
+      try {
+        return res.json({
+          catalog: achievementCatalog,
+          defaults: defaultAchievementTargets,
+          targets: getRunConfiguration(configPath).manager.achievement.targets
+        });
+      } catch {
+        return res.status(422).json({
+          error: 'achievementLoadFailed'
+        });
+      }
+    });
+    app.put('/api/achievement/targets', (req, res) => {
+      if (!authenticate(req, res)) {
+        return;
+      }
+      const targets = req.body?.targets;
+      if (!isAchievementSelection(targets)) {
+        return res.status(422).json({
+          error: 'achievementInvalidSelection'
+        });
+      }
+      try {
+        // 作业每次启动时重新读取配置。仅修改选择，不重新注册定时任务。
+        updateYamlFieldsSync(configPath, {
+          'manager.achievement.targets': targets
+        });
+        return res.json({
+          targets
+        });
+      } catch {
+        return res.status(500).json({
+          error: 'achievementSaveFailed'
+        });
+      }
     });
 
     const eventFile = communityEventFilePath(configPath);
