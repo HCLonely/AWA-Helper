@@ -109,18 +109,13 @@
       dom('#watch-twitch').find('td').eq(0)
         .text(display(data[__('watchTwitch')][__('status')]));
       dom('#watch-twitch').find('td').eq(1)
-        .text(parseInt(String(data[__('watchTwitch')][__('obtainedARP')]), 10) + parseInt(String(data[__('watchTwitch')][__('extraARP')]), 10));
+        .text(Number(data[__('watchTwitch')][__('obtainedARP')]) + Number(data[__('watchTwitch')][__('extraARP')]));
       dom('#watch-twitch').find('td').eq(2)
         .text(display(data[__('watchTwitch')][__('maxAvailableARP')]));
       if (isTargetReached(data[__('timeOnSite')][__('obtainedARP')], data[__('timeOnSite')][__('maxAvailableARP')])) {
         dom('#time-on-site').attr('class', 'table-success');
       }
-      const twitchARP = parseFloat(String(data[__('watchTwitch')][__('obtainedARP')])) +
-        parseFloat(String(data[__('watchTwitch')][__('extraARP')]));
-      if (data[__('watchTwitch')][__('status')] === __('done') ||
-        isTargetReached(twitchARP, data[__('watchTwitch')][__('maxAvailableARP')])) {
-        dom('#watch-twitch').attr('class', 'table-success');
-      }
+      dom('#watch-twitch').attr('class', data[__('watchTwitch')][__('status')] === __('done') ? 'table-success' : '');
       document.querySelectorAll('[data-community-event-row]').forEach((row) => row.remove());
       const template = document.getElementById('steam-event');
       if (template) {

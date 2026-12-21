@@ -30,6 +30,7 @@ export interface BattlePassRunState {
 }
 
 export class DailyQuestState {
+  static readonly twitchBaseARP = 15;
   questInfo: questInfo = {};
   username?: string;
   userProfileUrl?: string;
@@ -37,7 +38,8 @@ export class DailyQuestState {
   controlCenterBattlePassUrl?: string;
   private readonly staleBattlePassUrls = new Set<string>();
   battlePass?: BattlePassRunState;
-  additionalTwitchARP = 0;
+  /** 未读取或读取失败时上限未知，只有确认没有加成时才为 0。 */
+  additionalTwitchARP?: number;
   signArp: {
     daily?: string;
     monthly?: string
@@ -53,11 +55,19 @@ export class DailyQuestState {
 
   constructor(private readonly getPersonalizationBattlePassUrl: () => string | undefined = () => undefined) {}
 
-  /** 按当前遗物加成判断 Twitch 是否已拿满，供启动、心跳和最终核验共用。 */
+  get twitchMaxARP(): number | undefined {
+    return this.additionalTwitchARP === undefined ? undefined : DailyQuestState.twitchBaseARP + this.additionalTwitchARP;
+  }
+
+  /** 官网明确未完成时继续跟踪。换装可能抬高上限，仍须核对实际积分。 */
   get twitchComplete(): boolean {
+    const target = this.twitchMaxARP;
+    if (target === undefined || this.questInfo.watchTwitchStatus === 'incomplete') {
+      return false;
+    }
     const progress = this.questInfo.watchTwitch;
     const earnedArp = parseFloat(progress?.[0] || '0') + parseFloat(progress?.[1] || '0');
-    return earnedArp >= 15 + this.additionalTwitchARP;
+    return earnedArp >= target;
   }
 
   /** 读取时选择来源，确保个性化页面后续刷新也立即生效。 */

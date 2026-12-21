@@ -24,7 +24,7 @@ export const formatQuestReport = (state: DailyQuestState): QuestReport => {
       [__('status')]: state.twitchComplete ? __('done') : __('undone'),
       [__('obtainedARP')]: info.watchTwitch?.[0] || '0',
       [__('extraARP')]: info.watchTwitch?.[1] || '0',
-      [__('maxAvailableARP')]: 15 + state.additionalTwitchARP
+      [__('maxAvailableARP')]: state.twitchMaxARP ?? '—'
     }
   };
   info.steamQuest?.forEach((quest) => {

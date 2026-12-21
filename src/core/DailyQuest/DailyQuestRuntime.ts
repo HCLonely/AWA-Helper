@@ -141,12 +141,7 @@ export class DailyQuestRuntime {
       this.state.username = snapshot.username || this.state.username;
       this.state.userProfileUrl = snapshot.userProfileUrl || this.state.userProfileUrl;
       // 发布新进度前更新遗物加成，避免心跳按旧上限判断完成。
-      if (this.refreshTwitchBonus && !await this.loadTwitchBonus()) {
-        return {
-          ok: false,
-          reason: 'request-failed'
-        };
-      }
+      const twitchBonusLoaded = !this.refreshTwitchBonus || await this.loadTwitchBonus();
       this.state.questInfo = snapshot.questInfo;
       this.state.dailyQuestLink = snapshot.dailyQuestLink;
       this.state.controlCenterBattlePassUrl = snapshot.battlePassUrl;
@@ -198,6 +193,13 @@ export class DailyQuestRuntime {
         username: this.state.username,
         data: report
       });
+      // 其他任务仍可使用本次进度，但最终核验必须等到 Twitch 上限可信。
+      if (!twitchBonusLoaded) {
+        return {
+          ok: false,
+          reason: 'request-failed'
+        };
+      }
       return {
         ok: true
       };
@@ -235,14 +237,17 @@ export class DailyQuestRuntime {
   async loadTwitchBonus(): Promise<boolean> {
     this.refreshTwitchBonus = true;
     if (!this.state.userProfileUrl) {
+      this.state.additionalTwitchARP = undefined;
+      new Logger(time() + chalk.red(__('artifactProfileUrlMissing')));
       return false;
     }
     const logger = new Logger(`${time()}${__('gettingTwitchTech')}`, false);
     try {
       this.state.additionalTwitchARP = await getTwitchBonus(this.awa.context, this.state.userProfileUrl);
-      logger.log(chalk.green(__('logStatusOk')));
+      logger.log(chalk.green(__('twitchArpLimit', String(DailyQuestState.twitchBaseARP), String(this.state.additionalTwitchARP), String(this.state.twitchMaxARP))));
       return true;
     } catch (error) {
+      this.state.additionalTwitchARP = undefined;
       logger.log(chalk.red(__('logStatusError')));
       new Logger(error);
       return false;

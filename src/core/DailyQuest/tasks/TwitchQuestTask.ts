@@ -48,13 +48,13 @@ export class TwitchQuestTask {
 
   private async runTask(signal?: AbortSignal): Promise<boolean> {
     let retriedAuthorization = false;
-    let dailyCapReached = false;
+    let dailyCapSnapshot: questInfo | undefined;
     let heartbeatErrors = 0;
     let trackingInfo: TwitchChannelTrackingInfo | undefined;
     let trackingExpires = 0;
     let dailyCapBonus = this.runtime.state.additionalTwitchARP;
     while (!signal?.aborted) {
-      if (this.isComplete()) {
+      if (this.runtime.state.twitchMaxARP === undefined || this.isComplete()) {
         // 达到缓存上限时再次读取当前遗物；失败时等待重试，不能视为已完成。
         if (!await this.runtime.loadTwitchBonus()) {
           if (!await sleep(this.controlCenterPollSeconds, signal)) {
@@ -66,17 +66,16 @@ export class TwitchQuestTask {
           return true;
         }
       }
-      // 更换遗物提高上限后，恢复此前因达到每日上限而暂停的心跳。
-      if (this.runtime.state.additionalTwitchARP !== dailyCapBonus) {
-        dailyCapReached = false;
-        dailyCapBonus = this.runtime.state.additionalTwitchARP;
-      }
-      if (dailyCapReached) {
+      // 换装或控制中心再次明确未完成时恢复心跳。等待新的快照，避免反复请求已达上限的频道。
+      const progress = this.runtime.state.questInfo;
+      if (dailyCapSnapshot && this.runtime.state.additionalTwitchARP === dailyCapBonus &&
+        (progress === dailyCapSnapshot || progress.watchTwitchStatus !== 'incomplete')) {
         if (!await sleep(this.controlCenterPollSeconds, signal)) {
           return true;
         }
         continue;
       }
+      dailyCapSnapshot = undefined;
       if (!trackingInfo || Date.now() >= trackingExpires) {
         const streamLogger = new Logger(`${time()}${__('gettingLiveInfo')}`, false);
         const streams = await this.awa.twitch.getAvailableStreams().catch((error: unknown) => {
@@ -120,7 +119,7 @@ export class TwitchQuestTask {
         logger.log(result.success ? chalk.green(`${__('logStatusOk')} (${result.state})`) : chalk.red(`${__('logStatusError')} (${result.state})`));
         if (result.state === 'daily_cap_reached') {
           new Logger(`${time()}${chalk.green(result.message || __('obtainedArp'))}`);
-          dailyCapReached = true;
+          dailyCapSnapshot = this.runtime.state.questInfo;
           dailyCapBonus = this.runtime.state.additionalTwitchARP;
           continue;
         }

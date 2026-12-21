@@ -77,6 +77,22 @@ export const parseControlCenter = (html: string, baseURL: string, $: CheerioAPI 
     } catch (_error) { /* 解析失败时仍可使用默认值。 */ }
   }
 
+  // 标题和状态可能紧邻在两个标签中。只检查 Twitch 卡片，避免误读其他任务的 Incomplete。
+  $('.user-profile__card-header').each((_, header) => {
+    const text = $(header).text().replace(/\s+/g, ' ')
+      .trim();
+    if (!/watch twitch/i.test(text)) {
+      return;
+    }
+    const status = text.replace(/watch twitch/i, ' ');
+    if (/\bincomplete\b/i.test(status)) {
+      questInfo.watchTwitchStatus = 'incomplete';
+      return false;
+    }
+    if (/\bcomplete\b/i.test(status)) {
+      questInfo.watchTwitchStatus = 'complete';
+    }
+  });
   const bodies = $('div.user-profile__card-body');
   questInfo.dailyQuestUS = bodies.eq(0).find('.card-table-row').filter((_, row) => $(row).find('a[href^="/quests/"]').length > 0)
     .toArray()

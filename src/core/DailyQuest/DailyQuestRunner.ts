@@ -348,6 +348,18 @@ const runDailyQuest = async ({
 
       let twitchTask: TwitchQuestTask | undefined;
       const runTwitch = async (): Promise<boolean> => {
+        // 首次读取失败时先等上限恢复，避免误判完成或为已完成的任务发起授权。
+        while (runtime.state.twitchMaxARP === undefined) {
+          if (!await sleep(60, shutdownController.signal)) {
+            return true;
+          }
+          if (runtime.state.twitchMaxARP === undefined) {
+            await runtime.updateDailyQuests();
+          }
+          if (shutdownController.signal.aborted || runtime.state.twitchComplete) {
+            return true;
+          }
+        }
         if (!twitchTask) {
           if (!twitchCookie) {
             new Logger(time() + chalk.yellow(__('missingTwitchParams', chalk.blue('["twitchCookie"]'))));

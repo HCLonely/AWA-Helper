@@ -137,6 +137,7 @@ findLast(
       addedArpExtra?: string
     }
     watchTwitch?: Array<string>
+    watchTwitchStatus?: questStatus['watchTwitch']
     steamQuest?: Array<{
       name: string
       status: string
