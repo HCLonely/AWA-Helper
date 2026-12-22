@@ -5,7 +5,7 @@
 import type { userAvatarInfo } from '../../types/achievement';
 import { AWAContext, type AWAContextOptions } from './AWAContext';
 import {
-  claimQuestAward, completeGetStartedItem, getAchievements, getAvailableStreams, getAvatarItems, getControlCenter,
+  claimQuestAward, completeGetStartedItem, getAchievementCollection, getAchievements, getAvailableStreams, getAvatarItems, getControlCenter,
   getNewsPostIds, getTwitchBonus, openPage, recordPostView, recordPromotionView, refreshSession, replyPost, saveAvatar,
   sendTimeOnSiteTrack, sendTwitchTrack, sharePost, verifySession
 } from './APIs';
@@ -177,11 +177,11 @@ export class AWAApiClient {
     };
   }
   /**
-   * 获取 achievement。
-   * @returns `{ getAll: () => Promise<Achievement[]>; }`，achievement 相关操作组成的 API 集合。
+   * 启动匹配时读取分类信息，进度复查只使用站点实际返回的成就。
    */
   get achievement() {
     return {
+      getCollection: () => getAchievementCollection(this.context),
       /**
        * 获取全部数据。
        * @returns `Promise<Achievement[]>`，getAll 收集或筛选得到的数据列表。

@@ -5,14 +5,14 @@
 import { AWAContext } from '../../AWAContext';
 import { AWAError } from '../../AWAError';
 import type { Achievement } from '../../../../types/achievement';
-import { parseAchievements } from '../../parsers';
+import { parseAchievementCollection } from '../../parsers';
 
 /**
  * 获取成就列表。
  * @param context - 发起远程请求及保存会话状态所需的客户端上下文，类型为 `AWAContext`。
- * @returns `Promise<Achievement[]>`，getAchievements 收集或筛选得到的数据列表。
+ * @returns 当前页面的成就及可确认的分类。
  */
-export const getAchievements = async (context: AWAContext): Promise<Achievement[]> => {
+export const getAchievementCollection = async (context: AWAContext) => {
   if (!context.username) {
     throw new AWAError('getAchievements', 'AWA username is not initialized');
   }
@@ -25,5 +25,7 @@ export const getAchievements = async (context: AWAContext): Promise<Achievement[
     options.httpsAgent = context.httpsAgent;
   }
   const response = await context.request<string>(options);
-  return parseAchievements(response.data);
+  return parseAchievementCollection(response.data);
 };
+
+export const getAchievements = async (context: AWAContext): Promise<Achievement[]> => (await getAchievementCollection(context)).achievements;

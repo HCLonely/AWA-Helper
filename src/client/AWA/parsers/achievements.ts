@@ -5,22 +5,28 @@
 import { load } from 'cheerio';
 import type { Achievement } from '../../../types/achievement';
 
-/**
- * 解析成就列表。
- * @param html - 待解析的 HTML 文本，类型为 `string`。
- * @returns `Achievement[]`，parseAchievements 收集或筛选得到的数据列表。
- */
-export const parseAchievements = (html: string): Achievement[] => {
+/** 只在分类导航和内容区相互对应时提供分类信息，避免将异常响应当作隐藏分类。 */
+export const parseAchievementCollection = (html: string) => {
   const $ = load(html);
   const achievements: Achievement[] = [];
-  $('.achievement-cards-collection-tab').each((_, container) => {
+  const panels = $('.achievement-cards-collection-tab');
+  const links = $('.achievement-tabs .nav-link[data-bs-toggle="tab"]');
+  const visibleTabs = new Set<string>();
+  panels.each((_, container) => {
+    const id = $(container).attr('id');
+    const tab = $(container).attr('aria-labelledby');
+    // 数字编号随账号变化，使用分类名称，并核对导航指向的面板。
+    const label = links.filter((_, link) => $(link).attr('href') === `#${id}`).text().trim();
+    if (id && label && tab === `${label.replace(/\s/g, '')}-tab`) {
+      visibleTabs.add(label);
+    }
     $(container).find('.stack-title').each((__, header) => {
       const category = $(header).text().trim() || 'Unknown';
       $(header).next().find('.achievement-card')
         .each((index, card) => {
           const description = $(card).find('.achievement-description-text').text()
             .trim();
-          if (description === 'Not Earned Yet') {
+          if (!description || description === 'Not Earned Yet') {
             return;
           }
           achievements.push({
@@ -32,5 +38,11 @@ export const parseAchievements = (html: string): Achievement[] => {
         });
     });
   });
-  return achievements;
+  const hasValidTabs = achievements.length > 0 && links.length === panels.length && visibleTabs.size === panels.length;
+  return {
+    achievements,
+    visibleTabs: hasValidTabs ? visibleTabs : undefined
+  };
 };
+
+export const parseAchievements = (html: string): Achievement[] => parseAchievementCollection(html).achievements;

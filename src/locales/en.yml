@@ -340,7 +340,7 @@ stopAWAManager: Stop AWA-Manager
 installCookieScript: Install Cookie Sync Script
 awaAchievementControl: AWA-Achievement Control
 achievementTargets: Automatic achievements
-achievementHint: Disabled achievements are skipped. Changes are saved automatically and take effect on the next achievement run.
+achievementHint: Enabled achievements are also attempted when AWA omits their entire category. Changes save automatically and take effect on the next run.
 achievementDefaults: Restore defaults
 achievementClear: Turn all off
 achievementLoading: Loading achievement settings…
@@ -419,7 +419,10 @@ serverStopping: '[Server] Stopping WebUI server'
 serverStopped: '[Server] WebUI server stopped'
 achievementInitializing: '[Achievement] Initializing AWA session and achievement catalog'
 achievementCatalogLoaded: '[Achievement] Loaded %s achievement(s)'
-achievementActionableCount: '[Achievement] Actionable incomplete achievements: %s'
+achievementAlreadyEarned: '[Achievement] Already earned, skipping: %s'
+achievementNotFound: '[Achievement] Achievement missing from the page, skipping: %s'
+achievementTabHidden: '[Achievement] AWA did not show the %s category. Trying the enabled achievement: %s'
+achievementActionableCount: '[Achievement] Enabled: %s. Will attempt: %s'
 achievementNewsPage: '[Achievement] Loaded news page %s, selected %s articles so far today'
 achievementNewsViewed: '[Achievement] Viewed news post %s, daily progress %s/%s'
 achievementNewsExhausted: 'All news through page 1 has been read, but “%s” is still incomplete. Automatic reading has stopped. Please check your achievement progress.'

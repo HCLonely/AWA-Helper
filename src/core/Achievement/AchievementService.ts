@@ -18,7 +18,7 @@ import * as fs from 'fs';
 import { dirname } from 'path';
 import { atomicWriteFileSync } from '../../tools/config/YamlConfig';
 import { readNewsArticles } from './readNewsArticles';
-import { achievementCatalog, defaultAchievementTargets, type AchievementTarget } from './catalog';
+import { achievementCatalog, achievementTabs, defaultAchievementTargets, type AchievementTarget } from './catalog';
 
 type AchievementName = typeof achievementCatalog[AchievementTarget];
 
@@ -29,6 +29,7 @@ export class AchievementService {
   private readonly proxy?: proxy;
   availableAchievements: AchievementName[];
   Achievements!: Array<Achievement>;
+  private visibleTabs?: ReadonlySet<string>;
   achievement2action: Record<AchievementName, (signal?: AbortSignal) => Promise<TaskOutcome>> = {
     [achievementCatalog.border25]: (signal) => this.border25(signal),
     [achievementCatalog.borderWeekly]: (signal) => this.onceADayForAWeek('border', signal),
@@ -39,7 +40,7 @@ export class AchievementService {
     [achievementCatalog.twitchNexus]: () => this.addWatchTwitch('nexus'),
     [achievementCatalog.readNews]: (signal) => readNewsArticles(this.awa, dirname(this.actionHistoryPath), signal)
   };
-  incompletedAchievements: Array<string> = [];
+  incompletedAchievements: AchievementName[] = [];
   userAvatarInfo: userAvatarInfo | null = null;
   actionHistoryPath: string = 'data/achievement/action-history.json';
   watchTwitchStatus: {
@@ -138,7 +139,9 @@ export class AchievementService {
     new Logger(`${time()}${__('achievementInitializing')}`);
     await this.awa.session.refresh();
     await this.awa.session.verify();
-    this.Achievements = await this.awa.achievement.getAll();
+    const collection = await this.awa.achievement.getCollection();
+    this.Achievements = collection.achievements;
+    this.visibleTabs = collection.visibleTabs;
     new Logger(`${time()}${__('achievementCatalogLoaded', String(this.Achievements.length))}`);
     fs.mkdirSync('data/achievement', {
       recursive: true
@@ -156,6 +159,28 @@ export class AchievementService {
       }));
     }
   }
+  /** 只在整类未展示时按开关尝试。已展示分类内缺少单项时，不能推断该项仍然有效。 */
+  private matchAchievements(): void {
+    this.incompletedAchievements.length = 0;
+    for (const name of this.availableAchievements) {
+      const matches = this.Achievements.filter((item) => item.description === name);
+      const tab = achievementTabs[name];
+      if (matches.some((item) => item.completed)) {
+        new Logger(`${time()}${__('achievementAlreadyEarned', name)}`);
+        continue;
+      }
+      if (!matches.length) {
+        if (!this.visibleTabs || this.visibleTabs.has(tab)) {
+          new Logger(`${time()}${__('achievementNotFound', name)}`);
+          continue;
+        }
+        new Logger(`${time()}${__('achievementTabHidden', tab, name)}`);
+      }
+      this.incompletedAchievements.push(name);
+    }
+    new Logger(`${time()}${__('achievementActionableCount', String(this.availableAchievements.length), String(this.incompletedAchievements.length))}`);
+  }
+
   /**
    * 执行任务。
    * @param signal - 用于取消当前异步操作的中止信号，类型为 `AbortSignal | undefined`。
@@ -163,7 +188,6 @@ export class AchievementService {
    */
   async run(signal?: AbortSignal): Promise<TaskOutcome> {
     new Logger(`${time()}${__('matching', chalk.yellow('Achievements'))}`);
-    // addLog('开始匹配可操作的成就', TaskStatus.RUNNING);
 
     const outcomes: TaskOutcome[] = [];
     const runAction = async (name: AchievementName): Promise<void> => {
@@ -173,19 +197,16 @@ export class AchievementService {
       new Logger(`${time()}${__('achievementActionResult', name, __(`jobStatus_${outcome.status}`))}`);
     };
     this.userAvatarInfo = null;
-    this.incompletedAchievements.length = 0;
-    for (const availableAchievement of this.availableAchievements) {
-      const achievement = this.Achievements.find((achievement) => achievement.description === availableAchievement && !achievement.completed);
-      if (achievement) {
-        this.incompletedAchievements.push(availableAchievement);
-        if (signal?.aborted) {
-          return {
-            status: 'cancelled'
-          };
-        }
-        if (availableAchievement !== achievementCatalog.readNews) {
-          await runAction(availableAchievement);
-        }
+    this.matchAchievements();
+    new Logger(`${time()}${__('doneMatch', chalk.yellow('Achievements'))}`);
+    for (const name of this.incompletedAchievements) {
+      if (signal?.aborted) {
+        return {
+          status: 'cancelled'
+        };
+      }
+      if (name !== achievementCatalog.readNews) {
+        await runAction(name);
       }
     }
     // 先完成头像、边框操作及频道匹配，再并行执行两项需要长时间等待的任务。
@@ -193,8 +214,6 @@ export class AchievementService {
       this.watchTwitchStatus.type.size > 0 && this.watchTwitch(signal),
       this.incompletedAchievements.includes(achievementCatalog.readNews) && runAction(achievementCatalog.readNews)
     ]);
-    new Logger(`${time()}${__('achievementActionableCount', String(this.incompletedAchievements.length))}`);
-    new Logger(`${time()}${__('doneMatch', chalk.yellow('Achievements'))}`);
     if (signal?.aborted) {
       return {
         status: 'cancelled'

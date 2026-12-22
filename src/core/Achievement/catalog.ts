@@ -11,6 +11,18 @@ export const achievementCatalog = {
 } as const;
 
 export type AchievementTarget = keyof typeof achievementCatalog;
+/** 对应成就页的顶层分类。Level Up 中的 Borders 只有日历奖励，与换边框无关。 */
+export const achievementTabs: Record<typeof achievementCatalog[AchievementTarget], string> = {
+  [achievementCatalog.borderWeekly]: 'Avatar',
+  [achievementCatalog.borderMonthly]: 'Avatar',
+  [achievementCatalog.avatarWeekly]: 'Avatar',
+  [achievementCatalog.avatarMonthly]: 'Avatar',
+  [achievementCatalog.border25]: 'Avatar',
+  [achievementCatalog.readNews]: 'AWA Perks',
+  [achievementCatalog.twitchHive]: 'Connections',
+  [achievementCatalog.twitchNexus]: 'Connections'
+};
+
 export const defaultAchievementTargets: readonly AchievementTarget[] = ['borderWeekly', 'borderMonthly', 'avatarWeekly', 'avatarMonthly'];
 
 /** 空数组表示主动关闭全部成就，只有未设置时才使用默认选择。 */

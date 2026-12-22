@@ -14,6 +14,8 @@ Use the switches under **AWA-Achievement Control** on the home page. By default,
 
 Changes save automatically and take effect on the next manual or scheduled achievement run. **Turn all off** skips the entire achievement job. **Restore defaults** selects the original four. These switches leave the schedule and daily quests unchanged.
 
+The home page counts enabled achievements. Each run skips earned achievements. If AWA omits a whole category such as AWA Perks, the job still tries the enabled achievements in that category and logs the reason. If a visible category lacks an individual achievement, the job skips it. Weekly changes take priority over monthly changes for the same border or avatar.
+
 ## Edit Settings
 
 1. Sign in to the WebUI, then open settings.

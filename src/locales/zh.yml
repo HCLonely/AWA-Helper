@@ -348,7 +348,7 @@ stopAWAManager: 终止AWA-Manager
 installCookieScript: 安装Cookie同步脚本
 awaAchievementControl: AWA-Achievement 控制
 achievementTargets: 自动完成成就
-achievementHint: 关闭的成就将被忽略。更改自动保存，下次启动成就任务时生效。
+achievementHint: 只尝试已开启的成就，官网未展示整个分类时也会尝试。更改自动保存，下次启动成就任务时生效。
 achievementDefaults: 恢复默认
 achievementClear: 全部关闭
 achievementLoading: 正在读取成就设置…
@@ -435,7 +435,10 @@ serverStopping: '[Server] 正在停止 WebUI 服务'
 serverStopped: '[Server] WebUI 服务已停止'
 achievementInitializing: '[Achievement] 正在初始化 AWA 会话和成就列表'
 achievementCatalogLoaded: '[Achievement] 已加载 %s 个成就'
-achievementActionableCount: '[Achievement] 可操作的未完成成就：%s 个'
+achievementAlreadyEarned: '[Achievement] 已完成，跳过：%s'
+achievementNotFound: '[Achievement] 页面中未找到该成就，跳过：%s'
+achievementTabHidden: '[Achievement] 官网未展示「%s」分类，按设置尝试：%s'
+achievementActionableCount: '[Achievement] 已开启 %s 个成就，本次将尝试 %s 个'
 achievementNewsPage: '[Achievement] 已获取新闻第 %s 页，今日共选中 %s 篇'
 achievementNewsViewed: '[Achievement] 已浏览新闻 %s，今日进度 %s/%s'
 achievementNewsExhausted: '新闻已浏览至第 1 页，成就「%s」仍未完成。已停止自动浏览，请查看成就进度。'
