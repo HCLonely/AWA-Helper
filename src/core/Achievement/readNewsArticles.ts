@@ -7,6 +7,7 @@ import * as path from 'path';
 import { setTimeout as delay } from 'timers/promises';
 import dayjs from 'dayjs';
 import type { AWAApiClient } from '../../client/AWA/AWAApiClient';
+import { isNewsPath } from '../../client/AWA/APIs/content/getNewsPostIds';
 import { Logger, push, random, safeErrorMessage, sleep, time } from '../../tools';
 import { atomicWriteFileSync } from '../../tools/config/YamlConfig';
 import type { TaskOutcome } from '../TaskOutcome';
@@ -23,6 +24,8 @@ interface NewsProgress {
   nextPage: number;
   pagesFetched: number;
   ids: string[];
+  /** 只缓存列表返回的相对链接，续读时使用当前会话的站点地址。 */
+  urls: Record<string, string>;
   viewed: number;
   nextViewAt: number;
   notified?: boolean;
@@ -37,6 +40,8 @@ const loadProgress = (file: string, date: string): NewsProgress => {
       !Number.isInteger(saved.pagesFetched) || saved.pagesFetched < 0 || saved.pagesFetched > pagesPerDay ||
       !Array.isArray(saved.ids) || saved.ids.length > saved.pagesFetched * postsPerPage ||
       !saved.ids.every((id) => typeof id === 'string' && /^[1-9]\d*$/.test(id)) ||
+      (saved.urls !== undefined && (!saved.urls || typeof saved.urls !== 'object' ||
+        Array.isArray(saved.urls) || !Object.values(saved.urls).every(isNewsPath))) ||
       !Number.isInteger(saved.viewed) || saved.viewed < 0 || saved.viewed > saved.ids.length ||
       !Number.isSafeInteger(saved.nextViewAt) ||
       (saved.notified !== undefined && typeof saved.notified !== 'boolean')) {
@@ -44,6 +49,7 @@ const loadProgress = (file: string, date: string): NewsProgress => {
     }
     if (saved.nextPage === 0 || saved.date === date) {
       saved.date = date;
+      saved.urls ??= {};
       return saved;
     }
   }
@@ -52,6 +58,7 @@ const loadProgress = (file: string, date: string): NewsProgress => {
     nextPage: saved?.nextPage ?? firstPage,
     pagesFetched: 0,
     ids: [],
+    urls: {},
     viewed: 0,
     nextViewAt: saved?.nextViewAt ?? 0
   };
@@ -121,8 +128,22 @@ export const readNewsArticles = async (awa: AWAApiClient, directory: string, sig
     const today = () => dayjs().format('YYYY-MM-DD');
     const progress = loadProgress(file, today());
     const {
-      content
+      content, quests
     } = awa;
+    // 旧进度只有 ID。按原页码补查未读帖子的链接，不改变阅读顺序、页码和计数。
+    const missing = new Set(progress.ids.slice(progress.viewed).filter((id) => !progress.urls[id]));
+    if (missing.size) {
+      for (let page = progress.nextPage + progress.pagesFetched; page > progress.nextPage && missing.size; page--) {
+        signal?.throwIfAborted();
+        const posts = await content.getNewsPosts(page);
+        for (const [id, url] of posts) {
+          if (missing.delete(id)) {
+            progress.urls[id] = url;
+          }
+        }
+      }
+      await saveProgress(file, progress);
+    }
     while (progress.nextPage > 0 && progress.pagesFetched < pagesPerDay) {
       if (signal?.aborted || today() !== progress.date) {
         return {
@@ -130,11 +151,16 @@ export const readNewsArticles = async (awa: AWAApiClient, directory: string, sig
         };
       }
       const page = progress.nextPage;
-      const ids = await content.getNewsPostIds(page);
-      if (page === 1 && !ids.length) {
+      const posts = await content.getNewsPosts(page);
+      if (page === 1 && !posts.size) {
         throw new Error('No news articles found on page 1');
       }
-      progress.ids = [...new Set([...progress.ids, ...ids.slice(0, postsPerPage)])];
+      for (const [id, url] of [...posts].slice(0, postsPerPage)) {
+        if (!progress.ids.includes(id)) {
+          progress.ids.push(id);
+        }
+        progress.urls[id] ??= url;
+      }
       progress.pagesFetched++;
       progress.nextPage = page - 1;
       await saveProgress(file, progress);
@@ -160,7 +186,20 @@ export const readNewsArticles = async (awa: AWAApiClient, directory: string, sig
         };
       }
       const id = progress.ids[progress.viewed];
-      const result = await content.recordPostView(id);
+      const url = progress.urls[id];
+      if (!url) {
+        throw new Error(`Missing news link for post ${id}`);
+      }
+      const link = `${awa.context.baseURL}${url}`;
+      // 先打开帖子，再用同一完整链接发送心跳，最后记录浏览。
+      await content.openPage(link);
+      signal?.throwIfAborted();
+      const track = await quests.sendTimeOnSite(link);
+      signal?.throwIfAborted();
+      if (!track.ok) {
+        throw new Error(`sendTimeOnSite(${id}): ${track.state}`);
+      }
+      const result = await content.recordPostView(id, link);
       progress.nextViewAt = Date.now() + (random(60, 180) * 1000);
       if (result.ok) {
         progress.viewed++;
