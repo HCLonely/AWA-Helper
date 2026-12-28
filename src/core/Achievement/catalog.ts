@@ -7,7 +7,8 @@ export const achievementCatalog = {
   twitchHive: 'Watch 1000 Hours of Twitch.tv on Hive channels',
   twitchNexus: 'Watch 1000 Hours of Twitch.tv on Nexus channels',
   border25: 'Use 25 different borders',
-  readNews: 'Read 1000 News Articles'
+  readNews: 'Read 1000 News Articles',
+  watchVideos: 'Watch 1000 Videos'
 } as const;
 
 export type AchievementTarget = keyof typeof achievementCatalog;
@@ -19,6 +20,7 @@ export const achievementTabs: Record<typeof achievementCatalog[AchievementTarget
   [achievementCatalog.avatarMonthly]: 'Avatar',
   [achievementCatalog.border25]: 'Avatar',
   [achievementCatalog.readNews]: 'AWA Perks',
+  [achievementCatalog.watchVideos]: 'AWA Perks',
   [achievementCatalog.twitchHive]: 'Connections',
   [achievementCatalog.twitchNexus]: 'Connections'
 };

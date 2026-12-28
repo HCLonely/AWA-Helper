@@ -1,3 +1,3 @@
-### 新闻阅读成就优化
+### 新增视频观看成就支持
 
-- 优化「Read 1000 News Articles」的阅读流程。
+- 新增「Watch 1000 Videos」成就支持，默认关闭，可在 WebUI 首页的「AWA-Achievement 控制」中开启。

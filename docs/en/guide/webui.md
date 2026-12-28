@@ -10,7 +10,7 @@ The home page can start or stop Helper (DailyQuest) and Achievement, show status
 
 ## Choose automatic achievements
 
-Use the switches under **AWA-Achievement Control** on the home page. By default, only the four achievements for changing your border and avatar daily for a week or monthly for a year are on. You can also enable using 25 different borders, either Twitch viewing achievement, and reading 1,000 news articles.
+Use the switches under **AWA-Achievement Control** on the home page. By default, only the four achievements for changing your border and avatar daily for a week or monthly for a year are on. You can also enable using 25 different borders, either Twitch viewing achievement, reading 1,000 news articles, and watching 1,000 videos.
 
 Changes save automatically and take effect on the next manual or scheduled achievement run. **Turn all off** skips the entire achievement job. **Restore defaults** selects the original four. These switches leave the schedule and daily quests unchanged.
 

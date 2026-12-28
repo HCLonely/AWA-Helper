@@ -6,7 +6,7 @@ import type { userAvatarInfo } from '../../types/achievement';
 import { AWAContext, type AWAContextOptions } from './AWAContext';
 import {
   claimQuestAward, completeGetStartedItem, getAchievementCollection, getAchievements, getAvailableStreams, getAvatarItems, getControlCenter,
-  getNewsPostIds, getNewsPosts, getTwitchBonus, openPage, recordPostView, recordPromotionView, refreshSession, replyPost, saveAvatar,
+  getFeaturedPosts, getNewsPostIds, getNewsPosts, getTwitchBonus, openPage, recordPostView, recordPromotionView, refreshSession, replyPost, saveAvatar,
   sendTimeOnSiteTrack, sendTwitchTrack, sharePost, verifySession
 } from './APIs';
 import { CommunityEventAPI, SteamQuestAPI } from './APIs/steam';
@@ -102,6 +102,8 @@ export class AWAApiClient {
       getNewsPostIds: (page: number) => getNewsPostIds(this.context, page),
       /** 获取新闻帖子 ID 与列表所给相对链接的映射。 */
       getNewsPosts: (page: number) => getNewsPosts(this.context, page),
+      /** 获取指定页的视频帖子 ID 与原始相对链接。 */
+      getVideoPosts: (page: number) => getFeaturedPosts(this.context, 'Video', page),
       /**
        * 记录帖子浏览。
        * @param postId - 目标资源的唯一标识，类型为 `string`。

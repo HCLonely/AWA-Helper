@@ -1,6 +1,6 @@
 /**
  * @file src/core/Achievement/AchievementService.ts
- * @description 编排头像、边框、新闻阅读和 Twitch 时长等成就任务，并持久化成就操作历史。
+ * @description 编排头像、边框、新闻、视频和 Twitch 时长等成就任务，并持久化成就操作历史。
  */
 import { trackRunStep } from '../Manager/RunHistory';
 import type { TaskOutcome } from '../TaskOutcome';
@@ -18,6 +18,7 @@ import * as fs from 'fs';
 import { dirname } from 'path';
 import { atomicWriteFileSync } from '../../tools/config/YamlConfig';
 import { readNewsArticles } from './readNewsArticles';
+import { watchVideos } from './watchVideos';
 import { achievementCatalog, achievementTabs, defaultAchievementTargets, type AchievementTarget } from './catalog';
 
 type AchievementName = typeof achievementCatalog[AchievementTarget];
@@ -38,7 +39,8 @@ export class AchievementService {
     [achievementCatalog.avatarMonthly]: (signal) => this.onceAMonthForAYear('avatar', signal),
     [achievementCatalog.twitchHive]: () => this.addWatchTwitch('hive'),
     [achievementCatalog.twitchNexus]: () => this.addWatchTwitch('nexus'),
-    [achievementCatalog.readNews]: (signal) => readNewsArticles(this.awa, dirname(this.actionHistoryPath), signal)
+    [achievementCatalog.readNews]: (signal) => readNewsArticles(this.awa, dirname(this.actionHistoryPath), signal),
+    [achievementCatalog.watchVideos]: (signal) => watchVideos(this.awa, dirname(this.actionHistoryPath), signal)
   };
   incompletedAchievements: AchievementName[] = [];
   userAvatarInfo: userAvatarInfo | null = null;
@@ -199,20 +201,23 @@ export class AchievementService {
     this.userAvatarInfo = null;
     this.matchAchievements();
     new Logger(`${time()}${__('doneMatch', chalk.yellow('Achievements'))}`);
+    const postTasks: AchievementName[] = [];
     for (const name of this.incompletedAchievements) {
       if (signal?.aborted) {
         return {
           status: 'cancelled'
         };
       }
-      if (name !== achievementCatalog.readNews) {
+      if (name === achievementCatalog.readNews || name === achievementCatalog.watchVideos) {
+        postTasks.push(name);
+      } else {
         await runAction(name);
       }
     }
-    // 先完成头像、边框操作及频道匹配，再并行执行两项需要长时间等待的任务。
+    // 新闻与视频使用各自的浏览间隔和进度，均可与 Twitch 跟踪并行。
     await Promise.all([
       this.watchTwitchStatus.type.size > 0 && this.watchTwitch(signal),
-      this.incompletedAchievements.includes(achievementCatalog.readNews) && runAction(achievementCatalog.readNews)
+      ...postTasks.map(runAction)
     ]);
     if (signal?.aborted) {
       return {
