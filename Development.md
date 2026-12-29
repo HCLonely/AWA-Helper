@@ -28,7 +28,7 @@ Windows 安装脚本作为 Release 独立附件发布，不加入 Windows 压缩
 
 变更安装器后需要在 Windows 检查 PowerShell AST 解析，在 Linux 检查 `bash -n install.sh`、ShellCheck 和帮助命令，并使用模拟发行包覆盖错误校验和、路径穿越/符号链接、已有配置保留、配置凭据转义、WebUI 端口冲突后的重新输入与启动前配置备份、缺少 Bash/curl/jq/ss 的自动安装、glibc 缺失的拒绝/同意/安装后复查及各 init 分支。发行包解压后先执行 `--version` 检查系统运行库兼容性，失败时不替换已安装文件。Shell 变量紧接中文或 Unicode 标点时统一使用 `${name}` 明确变量边界，避免 ISO-8859-1 等非 UTF-8 locale 将 UTF-8 首字节误识别为变量名字符。实际系统包安装与服务注册需在隔离系统中验证，不能将命令模拟当成真实安装通过。
 
-WebUI 内联构建会从已安装的 `axios` 和 `js-yaml` 同步浏览器脚本到 `src/webUI/static/js/`，再生成页面。依赖升级后运行 `npm run gulp` 并一并提交静态脚本与锁文件，避免浏览器仍使用旧版本；不要手动修改这些第三方脚本。
+WebUI 内联构建会将已安装的 `axios`、`dayjs` 和 `js-yaml` 浏览器脚本同步到 `src/webUI/static/js/`，再生成页面。升级这些依赖后运行 `npm run gulp`，并将生成的脚本与锁文件一并提交。不要手动修改第三方脚本。
 
 WebUI 设置页把表单初值和文件中的实际值分开记录，保存时读取最新配置并合并已编辑的字段。其他配置客户端也要保存 `GET /api/config` 响应中的 `ETag`，在 `PUT /api/config` 时原样传入 `If-Match`。缺少版本返回 HTTP 428，版本不一致返回 HTTP 412。收到 412 后重新读取并合并用户修改，再用新版本提交。
 

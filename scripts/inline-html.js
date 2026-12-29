@@ -11,12 +11,17 @@ const {
   minify
 } = require('html-minifier-terser');
 
-// 浏览器使用与锁文件一致的依赖，避免静态副本遗漏安全更新。
-for (const library of ['axios', 'js-yaml']) {
+// 从各依赖实际发布的浏览器入口同步脚本，保证页面与锁文件版本一致。
+const browserScripts = {
+  axios: 'dist/axios.min.js',
+  dayjs: 'dayjs.min.js',
+  'js-yaml': 'dist/js-yaml.min.js'
+};
+for (const [library, entry] of Object.entries(browserScripts)) {
   const packageRoot = path.dirname(require.resolve(`${library}/package.json`));
   fs.copyFileSync(
-    path.join(packageRoot, 'dist', `${library}.min.js`),
-    path.join('src/webUI/static/js', `${library}.min.js`)
+    path.join(packageRoot, entry),
+    path.join('src/webUI/static/js', path.basename(entry))
   );
 }
 
