@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import dayjs from 'dayjs';
 import type { AWAApiClient } from '../../client/AWA/AWAApiClient';
+import { AWAError } from '../../client/AWA/AWAError';
 import { isFeaturedPostPath, type FeaturedType } from '../../client/AWA/APIs/content/getFeaturedPosts';
 import { Logger, push, random, safeErrorMessage, sleep, time } from '../../tools';
 import { saveProgress } from './saveProgress';
@@ -30,9 +31,15 @@ interface PostProgress {
   /** 只缓存列表返回的相对链接，续读时使用当前会话的站点地址。 */
   urls: Record<string, string>;
   viewed: number;
+  /** 只重试当前未读帖子的首次上报拒绝，跨日和重启后仍有效。 */
+  retryId?: string;
+  /** 已确认失效或重试后仍被拒的帖子，单独记录，不增加已读数。 */
+  skippedIds?: string[];
   nextViewAt: number;
   notified?: boolean;
 }
+
+const isPostId = (id: unknown): id is string => typeof id === 'string' && /^[1-9]\d*$/.test(id);
 
 /** 页码在抓取时已前移。未读完的批次跨日继续，读完后才切换批次，末页保留推送状态。 */
 const loadProgress = (file: string, date: string): PostProgress => {
@@ -42,10 +49,13 @@ const loadProgress = (file: string, date: string): PostProgress => {
       !Number.isInteger(saved.nextPage) || saved.nextPage < 0 || saved.nextPage > firstPage ||
       !Number.isInteger(saved.pagesFetched) || saved.pagesFetched < 0 || saved.pagesFetched > pagesPerDay ||
       !Array.isArray(saved.ids) || saved.ids.length > saved.pagesFetched * postsPerPage ||
-      !saved.ids.every((id) => typeof id === 'string' && /^[1-9]\d*$/.test(id)) ||
+      !saved.ids.every(isPostId) ||
+      (saved.skippedIds !== undefined && (!Array.isArray(saved.skippedIds) ||
+        saved.skippedIds.length > firstPage * postsPerPage || !saved.skippedIds.every(isPostId))) ||
       (saved.urls !== undefined && (!saved.urls || typeof saved.urls !== 'object' ||
         Array.isArray(saved.urls) || !Object.values(saved.urls).every(isFeaturedPostPath))) ||
       !Number.isInteger(saved.viewed) || saved.viewed < 0 || saved.viewed > saved.ids.length ||
+      (saved.retryId !== undefined && saved.retryId !== saved.ids[saved.viewed]) ||
       !Number.isSafeInteger(saved.nextViewAt) ||
       (saved.notified !== undefined && typeof saved.notified !== 'boolean')) {
       throw new Error('Invalid post achievement progress');
@@ -63,11 +73,42 @@ const loadProgress = (file: string, date: string): PostProgress => {
     ids: [],
     urls: {},
     viewed: 0,
+    skippedIds: saved?.skippedIds,
     nextViewAt: saved?.nextViewAt ?? 0
   };
 };
 
-/** 仅在最后一个帖子确认浏览成功后复查成就。查询失败或找不到成就时不误报未完成。 */
+/** 仅帖子本身的 404/410 确认链接失效。限流、网络错误和公共心跳接口异常均保留原位。 */
+const missingPost = (error: unknown): null => {
+  if (error instanceof AWAError && (error.statusCode === 404 || error.statusCode === 410)) {
+    return null;
+  }
+  throw error;
+};
+
+const viewPost = async (
+  content: AWAApiClient['content'], quests: AWAApiClient['quests'],
+  id: string, link: string, signal?: AbortSignal
+): Promise<'viewed' | 'unavailable' | 'rejected'> => {
+  const page = await content.openPage(link).catch(missingPost);
+  signal?.throwIfAborted();
+  if (page === null) {
+    return 'unavailable';
+  }
+  const track = await quests.sendTimeOnSite(link);
+  signal?.throwIfAborted();
+  if (!track.ok) {
+    throw new Error(`sendTimeOnSite(${id}): ${track.state}`);
+  }
+  const result = await content.recordPostView(id, link).catch(missingPost);
+  if (result?.ok) {
+    return 'viewed';
+  }
+  signal?.throwIfAborted();
+  return result === null ? 'unavailable' : 'rejected';
+};
+
+/** 末页没有待重试的帖子后再复查，以服务端成就状态为准。 */
 const checkFinalAchievement = async (awa: AWAApiClient, file: string, progress: PostProgress, task: FeaturedTask, signal?: AbortSignal): Promise<TaskOutcome> => {
   if (progress.notified) {
     return {
@@ -86,7 +127,9 @@ const checkFinalAchievement = async (awa: AWAApiClient, file: string, progress: 
       status: 'completed'
     };
   }
-  const message = __(`achievement${task.type}Exhausted`, task.achievement);
+  const message = progress.skippedIds?.length
+    ? __('achievementPostsExhaustedWithSkips', task.achievement, String(progress.skippedIds.length))
+    : __(`achievement${task.type}Exhausted`, task.achievement);
   new Logger(`${time()}${message}`);
   const account = awa.context.username || awa.context.userId;
   if (await push(`👤${__('pushUser')}: ${account}\n\n⚠️${message}`)) {
@@ -140,6 +183,9 @@ export const browseFeaturedPosts = async (awa: AWAApiClient, directory: string, 
         throw new Error(`No ${task.type} posts found on page 1`);
       }
       for (const [id, url] of [...posts].slice(0, postsPerPage)) {
+        if (progress.skippedIds?.includes(id)) {
+          continue;
+        }
         if (!progress.ids.includes(id)) {
           progress.ids.push(id);
         }
@@ -171,31 +217,40 @@ export const browseFeaturedPosts = async (awa: AWAApiClient, directory: string, 
       }
       const id = progress.ids[progress.viewed];
       const url = progress.urls[id];
-      if (!url) {
-        throw new Error(`Missing ${task.type} link for post ${id}`);
+      const result = url ? await viewPost(content, quests, id, `${awa.context.baseURL}${url}`, signal) : 'unavailable';
+      if (url) {
+        progress.nextViewAt = Date.now() + (random(60, 180) * 1000);
       }
-      const link = `${awa.context.baseURL}${url}`;
-      // 先打开帖子，再用同一完整链接发送心跳，最后记录浏览。
-      await content.openPage(link);
-      signal?.throwIfAborted();
-      const track = await quests.sendTimeOnSite(link);
-      signal?.throwIfAborted();
-      if (!track.ok) {
-        throw new Error(`sendTimeOnSite(${id}): ${track.state}`);
+      if (result === 'rejected' && progress.retryId !== id) {
+        progress.retryId = id;
+        await saveProgress(file, progress);
+        throw new Error(__('achievementPostRetry', id));
       }
-      const result = await content.recordPostView(id, link);
-      progress.nextViewAt = Date.now() + (random(60, 180) * 1000);
-      if (result.ok) {
+      delete progress.retryId;
+      if (result === 'viewed') {
         progress.viewed++;
+      } else {
+        // 移除队首失败项后，下一篇正好位于原已读位置。保存后恢复也不会漏掉它。
+        progress.ids.splice(progress.viewed, 1);
+        delete progress.urls[id];
+        progress.skippedIds ??= [];
+        progress.skippedIds.push(id);
       }
       await saveProgress(file, progress);
-      if (!result.ok) {
-        throw new Error(`recordPostView(${id}): ${result.state}`);
+      if (result !== 'viewed') {
+        new Logger(`${time()}${task.achievement}: ${__('achievementPostSkipped', id)}`);
+        continue;
       }
       new Logger(`${time()}${__(`achievement${task.type}Viewed`, id, String(progress.viewed), String(progress.ids.length))}`);
     }
     if (progress.nextPage === 0) {
       return await checkFinalAchievement(awa, file, progress, task, signal);
+    }
+    // skippedIds 跨批次累积，不能作为当前批次有成功浏览记录的依据。
+    if (!progress.viewed) {
+      return {
+        status: 'failed'
+      };
     }
     return {
       status: progress.viewed === pagesPerDay * postsPerPage ? 'completed' : 'partial'

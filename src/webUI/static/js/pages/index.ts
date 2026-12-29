@@ -156,11 +156,14 @@
   async function refreshUpdateButton(): Promise<void> {
     dom('button.awa-helper-update').hide();
     dom('#container-update').hide();
+    dom('#linux-service-update').hide();
     try {
       const response = await axios.get('/api/version/latest');
       if (response.data?.updateAvailable === true) {
         if (response.data.updateMode === 'container') {
           dom('#container-update').show();
+        } else if (response.data.updateMode === 'linux-service') {
+          dom('#linux-service-update').show();
         } else {
           dom('button.awa-helper-update').show();
         }

@@ -429,6 +429,9 @@ achievementNewsExhausted: 'All news through page 1 has been read, but “%s” i
 achievementVideoPage: '[Achievement] Loaded video page %s, selected %s videos so far today'
 achievementVideoViewed: '[Achievement] Viewed video post %s, daily progress %s/%s'
 achievementVideoExhausted: 'All video posts through page 1 have been viewed, but “%s” is still incomplete. Automatic viewing has stopped. Please check your achievement progress.'
+achievementPostRetry: 'The site rejected the view for post %s. The next run will retry it once.'
+achievementPostSkipped: 'Skipped post %s because its link was unavailable or the site rejected the view twice. It does not count as viewed.'
+achievementPostsExhaustedWithSkips: '“%s” is still incomplete after reaching page 1 with %s skipped posts. Automatic viewing has stopped. Please check your achievement progress.'
 achievementGameVaultVisit: '[Achievement] Visited Game-Vault and sent a heartbeat, daily progress %s/%s'
 achievementGameVaultDisabled: '“%s” is still incomplete after 4 days of 30 visits each. This achievement was turned off automatically. Turning it back on from the WebUI home page resets its progress.'
 achievementTwitchSkippedNoCookie: '[Achievement] Twitch tracking skipped: Twitch cookie is not configured'
@@ -467,6 +470,7 @@ twitchAutoAuthorizationNoChannel: No Twitch channel extension is available for a
 twitchAutoAuthorizationSucceeded: Twitch extension automatically authorized!
 twitchAutoAuthorizationFailed: Twitch extension authorization was not confirmed. Skipping Twitch for this run; retry later or authorize manually.
 containerUpdateInstructions: For Docker deployments, pull the new image on the host and recreate the container.
+linuxServiceUpdateInstructions: Linux service installation detected. Run ./AWA-Update.sh in the installation directory. If the script is missing, follow the manual service update guide.
 updatePrepared: AWA-Helper %s has been downloaded and verified; it will be installed after this process exits.
 managerWeakSecretWarning: 'Warning: manager.secret is %s characters long; at least 16 characters are recommended.'
 deprecatedSteamProxyTarget: 'Warning: proxy.enable target steam is deprecated and controls no distinct request path; use awa or asf for the intended target.'

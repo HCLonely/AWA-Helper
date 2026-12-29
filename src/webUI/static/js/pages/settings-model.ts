@@ -550,18 +550,27 @@ const SettingsModel = (() => {
 
   function serialize(scope: SettingsScope, latest = scope.base, edited = formValues(scope)): SettingsData {
     const result = mergeChanges(scope, scope.base, latest, scope.initial, edited);
-    // 首次启用功能时，连同该功能依赖的表单默认参数一起保存。已有值优先。
-    const fill = (target: SettingsData, source: SettingsData, keys: string[]): void => {
+    // 启用功能时按表单类型转换合并后的最新值，避免用旧表单覆盖其他页面新保存的端口。
+    const fill = (target: SettingsData, source: SettingsData, keys: readonly string[]): void => {
       for (const key of keys) {
-        if (!Object.hasOwn(target, key) && Object.hasOwn(source, key)) {
-          target[key] = source[key];
+        if (!Object.hasOwn(source, key)) {
+          continue;
+        }
+        const value = own(target, key);
+        const displayed = source[key];
+        if (value === undefined || value === null) {
+          target[key] = displayed;
+        } else if (typeof displayed === 'number' && typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) {
+          target[key] = Number(value);
+        } else if (typeof displayed === 'string' && typeof value === 'number') {
+          target[key] = String(value);
         }
       }
     };
-    for (const [name, keys] of [['proxy', ['protocol', 'host', 'port']], ['pusher', ['platform']]] as const) {
+    for (const [name, keys] of [['proxy', ['protocol', 'host', 'port']], ['pusher', ['platform']], ['webUI', ['port']]] as const) {
       const enabled = record(edited[name]).enable;
       if ((enabled === true || (Array.isArray(enabled) && enabled.length)) && !equalValue(record(scope.initial[name]).enable, enabled)) {
-        fill(record(result[name]), record(edited[name]), [...keys]);
+        fill(record(result[name]), record(edited[name]), keys);
       }
     }
     const achievement = (config: SettingsData): SettingsData => record(record(config.manager).achievement);
@@ -570,7 +579,7 @@ const SettingsModel = (() => {
     }
     const usesSteam = (config: SettingsData): boolean => Array.isArray(config.awaQuests) && config.awaQuests.includes('steamQuest');
     if (usesSteam(edited) && !usesSteam(scope.initial)) {
-      fill(result, edited, ['steamUse', 'asfProtocol', 'asfHost', 'asfPort']);
+      fill(result, edited, ['steamUse', 'asfProtocol', 'asfHost', 'asfPort', 'asfBotname']);
     }
     return result;
   }

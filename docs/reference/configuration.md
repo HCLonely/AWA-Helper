@@ -46,7 +46,7 @@ autoUpdate: false
 | `logsMaxMB` | 日志总容量预算，默认 `512` MiB；`0` 关闭容量限制，当天及正在写入的日志不会删除 |
 | `debug.http` | 默认 `false`；开启后记录 HTTP 地址、状态码和耗时，不记录请求头、请求体和 URL 查询参数 |
 | `TLSRejectUnauthorized` | 是否校验 TLS 证书 |
-| `autoUpdate` | 启动时下载、校验新版，并在进程退出后安装。默认关闭，官方 Docker 镜像忽略此项 |
+| `autoUpdate` | 启动时下载、校验新版，并在进程退出后安装。默认关闭，官方 Docker 镜像和安装器管理的 Linux 服务忽略此项 |
 
 `logsExpire` 和 `logsMaxMB` 独立生效；仅将其中一项设为 `0` 不会关闭另一项。日志清理在启动时及之后每小时执行，先处理较早的日志。因为保留当天及正在写入的文件，总容量可能暂时超过预算。
 
@@ -75,6 +75,7 @@ manager:
 - `achievement.enable` 控制定时成就任务。`achievement.targets` 指定手动和定时运行时自动完成的成就，可在 [WebUI 首页](/guide/webui#选择自动完成的成就) 修改。省略时使用示例中的四项，设为 `[]` 时全部关闭。其他可选项为 `border25`、`twitchHive`、`twitchNexus`、`readNews`、`watchVideos` 和 `enterGameVault`。
   - `readNews` 对应 `Read 1000 News Articles`，`watchVideos` 对应 `Watch 1000 Videos`。两项都从第 35 页倒序浏览，先处理第 35、34 页，再处理第 33、32 页，依此类推。
   - 新闻和视频可以同时运行，按账号分别保存进度。中途停止或跨日后，下一次运行会先读完这批剩余的帖子。按系统本地日期计算，每项每天最多浏览两页、30 个帖子，每两个帖子间随机等待 1～3 分钟。建议每天调度一次，预留约 90 分钟。
+  - 帖子返回 404、410，或补查旧进度后仍找不到链接时，程序会跳过该帖并继续处理。浏览记录被拒绝时，下次运行重试一次，再次被拒绝才跳过。跳过的帖子 ID 单独保存在进度文件的 `skippedIds` 中，不计入已读数。取消、限流或网络异常时保留当前进度。
   - 每项浏览完第 1 页后都会停止并复查对应成就。若仍未完成，程序会记录提示，并在启用 `pusher.enable` 时推送一次。推送失败会在下次运行成就任务时重试。
   - `enterGameVault` 对应 `Enter Game-Vault 24 times`。每天最多访问 [Game-Vault](https://na.alienwarearena.com/marketplace/game-vault) 30 次，每次打开页面后以该页链接为目标发送心跳，两次访问之间随机等待 1～3 分钟。进度按账号保存，同日重启可继续。
   - 当天完成 30 次访问和心跳才计入天数。累计满 4 天（无需连续）后，程序会复查成就。若仍未完成，程序会自动关闭 `enterGameVault`，并在启用 `pusher.enable` 时推送提醒。手动重新开启后，下次运行会重置当前账号的本地访问次数、累计天数和等待时间，当天即可开始新一轮。

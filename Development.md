@@ -30,7 +30,9 @@ Windows 安装脚本作为 Release 独立附件发布，不加入 Windows 压缩
 
 WebUI 内联构建会从已安装的 `axios` 和 `js-yaml` 同步浏览器脚本到 `src/webUI/static/js/`，再生成页面。依赖升级后运行 `npm run gulp` 并一并提交静态脚本与锁文件，避免浏览器仍使用旧版本；不要手动修改这些第三方脚本。
 
-WebUI 设置页把表单初值和文件中的实际值分开记录，保存时读取最新配置并合并已编辑的字段。其他配置客户端也要保存 `GET /api/config` 响应中的 `ETag`，在 `PUT /api/config` 时原样传入 `If-Match`。缺少版本返回 HTTP 428，版本不一致返回 HTTP 412。收到 412 后重新读取并合并用户修改，再用新版本提交。容器内 `GET /api/version/latest` 返回 `updateMode: container`，`POST /api/manager/update` 返回 HTTP 409 和 `CONTAINER_UPDATE_DISABLED`。
+WebUI 设置页把表单初值和文件中的实际值分开记录，保存时读取最新配置并合并已编辑的字段。其他配置客户端也要保存 `GET /api/config` 响应中的 `ETag`，在 `PUT /api/config` 时原样传入 `If-Match`。缺少版本返回 HTTP 428，版本不一致返回 HTTP 412。收到 412 后重新读取并合并用户修改，再用新版本提交。
+
+`GET /api/version/latest` 的 `updateMode` 标识更新方式。仅 `in-place` 显示原地更新按钮。容器返回 `container`，由安装器管理的 Linux 服务返回 `linux-service`。这两种部署调用 `POST /api/manager/update` 会收到 HTTP 409，对应的错误码分别为 `CONTAINER_UPDATE_DISABLED` 和 `LINUX_SERVICE_UPDATE_DISABLED`。测试 Linux 服务更新时需验证直接运行 `--update`、启动脚本和管理接口均保留原进程及其锁。
 
 ## 检查与排错
 

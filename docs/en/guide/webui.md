@@ -6,7 +6,7 @@ After starting Manager, open the default address `http://127.0.0.1:2345`. If you
 
 The management panel stays hidden while login is being verified. Sign in again if the secret becomes invalid or changes. If the connection fails, check that Manager is online and retry. “Sign out” clears the current tab's session secret and the secret saved in this browser, then returns to the login page. It does not stop Manager or background tasks.
 
-The home page can start or stop Helper (DailyQuest) and Achievement, show status, open logs, update the program, or stop Manager. An accepted start request does not mean the job has completed; check its status and logs for the result.
+The home page can start or stop Helper (DailyQuest) and Achievement, show status, open logs, update the program, or stop Manager. Linux services and the official Docker image display [update instructions](/en/guide/running#updates) when a release is available. Check the status and logs for the result after starting a job.
 
 ## Choose automatic achievements
 
@@ -26,7 +26,7 @@ The home page counts enabled achievements. Each run skips earned achievements. I
 4. Save the current group. The page validates inputs, then the server validates the full configuration.
 5. If prompted to restart for server settings, restart Manager. Use the new address after changing the port or HTTPS settings.
 
-When you click **Save**, the page reads the latest configuration and merges your edits. A displayed default leaves an omitted field unset until you change it or enable a feature that requires it. Saving an unchanged form leaves the file untouched. Writing changes reserializes the YAML and discards its original comments and formatting.
+When you click **Save**, the page reads the latest configuration and merges your edits. A displayed default leaves an omitted field unset until you change it or enable a feature that requires it. Enabling a proxy or Steam quests converts quoted numeric ports such as `"1080"` to integers. Ports must still be integers between 1 and 65535. Saving an unchanged form leaves the file untouched. Writing changes reserializes the YAML and discards its original comments and formatting.
 
 If the home page, another tab, or a background job changed the same field, the page identifies the conflict. Copy any unsaved edits, reload, and check the latest value. If the file changed during the save, retry to merge again. If loading fails, check the secret, connection, and error message before retrying.
 

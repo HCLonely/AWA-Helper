@@ -85,7 +85,7 @@ chmod +x AWA-Manager.sh AWA-DailyQuest.sh
 
 Windows 和 Linux 安装向导会检查 WebUI 端口；端口被占用时会提示重新输入，直到选择可用端口。选择启动 Helper 或 Manager 后，安装器还会复查向导生成的配置；如有冲突，询问新端口并备份原配置后保存。手写 YAML 配置需自行修改端口。
 
-安装脚本在配置完成并选择 Manager 后，才询问是否注册服务。默认不注册；不注册时 Manager 在当前终端前台运行。服务运行的是 `AWA-Helper --manager --no-update`，不运行 Windows 托盘，不自动打开浏览器。新配置默认关闭 `autoUpdate`；`--no-update` 只跳过启动更新，不会禁止手动 WebUI 更新。
+安装脚本在配置完成并选择 Manager 后，才询问是否注册服务。默认不注册，此时 Manager 在当前终端前台运行。服务运行 `AWA-Helper --manager --no-update`，不运行 Windows 托盘，也不自动打开浏览器。新配置默认关闭 `autoUpdate`。`--no-update` 只跳过启动更新。Windows 服务支持从 WebUI 更新，Linux 服务使用 `./AWA-Update.sh`。
 
 ### Windows 服务
 
@@ -158,13 +158,15 @@ docker run -d \
 
 ## 更新程序
 
-非容器部署中，`autoUpdate: true` 会在启动时检查更新，下载并校验发行包，在当前进程退出后安装；常驻模式会安排重启。WebUI 也提供更新入口。`--no-update` 只跳过启动时的自动更新。
+支持原地更新的部署启用 `autoUpdate: true` 后，程序会在启动时检查更新，下载并校验发行包，在当前进程退出后安装。常驻模式会安排重启。WebUI 也提供更新入口。`--no-update` 只跳过启动时的自动更新。Linux 服务和官方 Docker 镜像另有更新方式，见下文。
 
 ### Linux 手动更新
 
 直接解压发行包运行时，使用 `./update.sh`。新版下载并校验通过后，更新器会核对 `data/manager.lock` 中的 PID、进程工作目录和可执行文件，只向本目录的实例发送 `SIGTERM`。若无法确认身份、等待 30 秒后进程仍在运行，或另一实例接管了锁，更新将中止。手动更新后需自行启动程序。
 
-已注册系统服务的目录请使用安装器生成的 `./AWA-Update.sh`，由服务管理器处理停止和重新启动。
+已注册系统服务的目录请使用安装器生成的 `./AWA-Update.sh`，由服务管理器处理停止和重新启动。检测到服务安装文件时，程序会跳过自动更新，WebUI 显示服务更新提示，`./update.sh` 和 `./AWA-Helper --update` 都会退出并保留服务运行状态。
+
+旧安装缺少 `AWA-Update.sh` 时，请按[更新与重装](#更新与重装)中的步骤操作。
 
 ### Windows 托盘安装与更新
 

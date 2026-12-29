@@ -447,6 +447,9 @@ achievementNewsExhausted: '新闻已浏览至第 1 页，成就「%s」仍未完
 achievementVideoPage: '[Achievement] 已获取视频第 %s 页，今日共选中 %s 个视频'
 achievementVideoViewed: '[Achievement] 已浏览视频 %s，今日进度 %s/%s'
 achievementVideoExhausted: '视频已浏览至第 1 页，成就「%s」仍未完成。已停止自动浏览，请查看成就进度。'
+achievementPostRetry: '帖子 %s 的浏览记录被拒绝，下次运行时将重试一次。'
+achievementPostSkipped: '帖子 %s 链接失效或浏览记录连续两次被拒绝，已跳过，未计入已读数。'
+achievementPostsExhaustedWithSkips: '成就「%s」已处理至第 1 页，共跳过 %s 个帖子，仍未完成。已停止自动浏览，请查看成就进度。'
 achievementGameVaultVisit: '[Achievement] 已访问 Game-Vault 并发送心跳，今日进度 %s/%s'
 achievementGameVaultDisabled: '已有 4 天完成了每日 30 次 Game-Vault 访问，成就「%s」仍未完成。已自动关闭此项。在 WebUI 首页重新开启后，将从零开始计数。'
 achievementTwitchSkippedNoCookie: '[Achievement] 未配置 Twitch Cookie，跳过 Twitch 跟踪'
@@ -485,6 +488,7 @@ twitchAutoAuthorizationNoChannel: 未找到可用于授权的 Twitch 频道扩�
 twitchAutoAuthorizationSucceeded: Twitch 扩展自动授权成功！
 twitchAutoAuthorizationFailed: Twitch 扩展授权未生效，本轮跳过 Twitch 任务，请稍后重试或手动授权。
 containerUpdateInstructions: Docker 部署不支持原地更新，请在宿主机拉取新版镜像并重建容器。
+linuxServiceUpdateInstructions: 检测到 Linux 服务安装文件。请在安装目录运行 ./AWA-Update.sh 更新服务。若缺少此脚本，请按运行指南手动更新服务。
 updatePrepared: AWA-Helper %s 已下载并通过校验，将在当前进程退出后安装。
 managerWeakSecretWarning: '警告：manager.secret 当前长度为 %s，建议至少使用 16 个字符。'
 deprecatedSteamProxyTarget: '警告：proxy.enable 中的 steam 已弃用且不会控制独立请求；请按目标改用 awa 或 asf。'

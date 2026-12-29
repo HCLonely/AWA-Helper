@@ -17,7 +17,7 @@ import { ProcessLock } from '../process/ProcessLock';
 import { stopLinuxManagerForUpdate } from './linuxManager';
 import { detectWindowsService, launchWindowsServiceUpdater, renderWindowsServiceUpdater } from './windowsService';
 
-type UpdateErrorCode = 'CONTAINER_UPDATE_DISABLED' | 'ALREADY_SCHEDULED' | 'UP_TO_DATE' | 'UNSUPPORTED_PLATFORM' |
+type UpdateErrorCode = 'CONTAINER_UPDATE_DISABLED' | 'LINUX_SERVICE_UPDATE_DISABLED' | 'ALREADY_SCHEDULED' | 'UP_TO_DATE' | 'UNSUPPORTED_PLATFORM' |
   'ASSET_NOT_FOUND' | 'UNVERIFIED_ASSET' | 'INTEGRITY_MISMATCH' | 'INVALID_ARCHIVE';
 
 interface ScheduleUpdateOptions {
@@ -47,6 +47,34 @@ let scheduled = false;
 let scheduling = false;
 
 export const isContainerRuntime = (): boolean => process.env.AWA_HELPER_CONTAINER === 'true';
+
+/** 服务定义早于管理脚本写入。注册过程中和旧版安装目录也不能直接停止服务进程。 */
+export const getUpdateMode = (directory = process.cwd()): 'container' | 'linux-service' | 'in-place' => {
+  if (isContainerRuntime()) {
+    return 'container';
+  }
+  const serviceFiles = ['AWA-Update.sh', '.service/install-service.sh', '.service/awa-helper.service', '.service/awa-helper'];
+  if (process.platform === 'linux' && serviceFiles.some((file) => fs.statSync(path.join(directory, file), {
+    throwIfNoEntry: false
+  })?.isFile())) {
+    return 'linux-service';
+  }
+  return 'in-place';
+};
+
+const assertInPlaceUpdateAllowed = (directory: string): void => {
+  const mode = getUpdateMode(directory);
+  if (mode === 'container') {
+    throw new UpdateInstallerError('CONTAINER_UPDATE_DISABLED', typeof __ === 'function'
+      ? __('containerUpdateInstructions')
+      : 'Pull the new Docker image and recreate the container.');
+  }
+  if (mode === 'linux-service') {
+    throw new UpdateInstallerError('LINUX_SERVICE_UPDATE_DISABLED', typeof __ === 'function'
+      ? __('linuxServiceUpdateInstructions')
+      : 'This installation is managed by a Linux service. Run ./AWA-Update.sh instead.');
+  }
+};
 
 const isSourceRuntime = (scriptPath = process.argv[1] || ''): boolean => /\.[cm]?js$/i.test(scriptPath);
 
@@ -302,13 +330,8 @@ const launchUpdater = (scriptPath: string): number => {
 export const scheduleUpdate = async ({
   currentVersion, proxy, restart, serviceHealthcheck
 }: ScheduleUpdateOptions): Promise<ScheduledUpdate> => {
-  // 容器镜像由宿主机更新，不能在退出后依赖容器内的独立安装进程。
-  if (isContainerRuntime()) {
-    const message = typeof __ === 'function'
-      ? __('containerUpdateInstructions')
-      : 'Pull the new Docker image and recreate the container.';
-    throw new UpdateInstallerError('CONTAINER_UPDATE_DISABLED', message);
-  }
+  const installRoot = path.resolve('.');
+  assertInPlaceUpdateAllowed(installRoot);
   if (os.type() === 'Windows_NT' && process.argv.includes('--tray-child')) {
     if (process.stdout.destroyed || !process.stdout.writable) {
       throw new Error('Unable to coordinate the update with AWA-Manager');
@@ -370,7 +393,6 @@ export const scheduleUpdate = async ({
     stageRoot = path.join(updateRoot, `staging-${release.version}-${crypto.randomUUID()}`);
     const payloadRoot = path.join(stageRoot, 'payload');
     const backupRoot = path.join(stageRoot, 'backup');
-    const installRoot = path.resolve('.');
     fs.mkdirSync(payloadRoot, {
       recursive: true
     });
@@ -407,6 +429,8 @@ export const scheduleUpdate = async ({
     if (coordinateTray && (process.stdout.destroyed || !process.stdout.writable)) {
       throw new Error('Unable to coordinate the update with AWA-Manager');
     }
+    // 网络下载期间可能刚完成服务注册，交接进程前再确认一次。
+    assertInPlaceUpdateAllowed(installRoot);
     if (process.platform === 'linux' && !isSourceRuntime() && process.argv.includes('--update')) {
       await stopLinuxManagerForUpdate(installRoot);
     }

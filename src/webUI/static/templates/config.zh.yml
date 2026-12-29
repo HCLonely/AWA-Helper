@@ -76,7 +76,7 @@
       type: text
       defaultValue: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
     autoUpdate:
-      name: 是否校验并自动安装更新（Docker 中无效）
+      name: 是否校验并自动安装更新（Docker 和 Linux 系统服务中无效）
       type: boolean
       defaultValue: false
     manager:

@@ -77,7 +77,7 @@
       type: text
       defaultValue: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
     autoUpdate:
-      name: Verify and install updates automatically (ignored in Docker)
+      name: Verify and install updates automatically (ignored in Docker and Linux services)
       type: boolean
       defaultValue: false
     manager:

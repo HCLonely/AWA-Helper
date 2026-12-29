@@ -34,7 +34,7 @@ import { getManagerListenHost } from './network';
 import { getLogFilePath, isLogScope, Logger } from '../tools/logging';
 import { MAX_WS_CLIENTS, sendWebUiMessage, subscribeWebUiScope } from '../tools/logging/WebSocketLimits';
 import { time } from '../tools/common';
-import { getReleaseCheck, isContainerRuntime, scheduleUpdate, UpdateInstallerError } from '../tools/update';
+import { getReleaseCheck, getUpdateMode, isContainerRuntime, scheduleUpdate, UpdateInstallerError } from '../tools/update';
 // @ts-ignore 由构建流程以内联文本形式提供。
 import managerHtml from '../webUI/dist/index.html';
 // @ts-ignore 由构建流程以内联文本形式提供。
@@ -230,7 +230,7 @@ class UnifiedServer {
       } catch (error) {
         const known = error instanceof UpdateInstallerError;
         let status = 500;
-        if (known && ['UP_TO_DATE', 'ALREADY_SCHEDULED', 'CONTAINER_UPDATE_DISABLED'].includes(error.code)) {
+        if (known && ['UP_TO_DATE', 'ALREADY_SCHEDULED', 'CONTAINER_UPDATE_DISABLED', 'LINUX_SERVICE_UPDATE_DISABLED'].includes(error.code)) {
           status = 409;
         } else if (known && error.code === 'UNSUPPORTED_PLATFORM') {
           status = 422;
@@ -273,7 +273,7 @@ class UnifiedServer {
           latestVersion: release.version,
           releaseUrl: release.releaseUrl,
           updateAvailable: release.updateAvailable,
-          updateMode: isContainerRuntime() ? 'container' : 'in-place'
+          updateMode: getUpdateMode()
         });
       } catch (error) {
         new Logger(`${time()}Failed to check the latest version: ${error instanceof Error ? error.message : String(error)}`);

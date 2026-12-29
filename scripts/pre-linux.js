@@ -28,10 +28,12 @@ const writeLauncher = (name, command) => {
   ];
   if (command === '--update') {
     lines.push(
-      'if [ -f ./AWA-Update.sh ]; then',
-      '  echo "This installation is managed by a service. Run ./AWA-Update.sh instead." >&2',
-      '  exit 1',
-      'fi'
+      'for marker in ./AWA-Update.sh ./.service/install-service.sh ./.service/awa-helper.service ./.service/awa-helper; do',
+      '  if [ -f "$marker" ]; then',
+      '    echo "Linux service installation detected. Run ./AWA-Update.sh or follow the manual service update guide." >&2',
+      '    exit 1',
+      '  fi',
+      'done'
     );
   }
   lines.push('chmod +x ./AWA-Helper', `exec ./AWA-Helper ${command}`, '');

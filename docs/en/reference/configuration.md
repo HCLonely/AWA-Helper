@@ -46,7 +46,7 @@ autoUpdate: false
 | `logsMaxMB` | Total log storage budget, default `512` MiB; `0` disables the budget. Today's logs and files being written are retained |
 | `debug.http` | Default `false`; logs HTTP addresses, status codes, and duration, excluding headers, bodies, and URL query parameters |
 | `TLSRejectUnauthorized` | Enables TLS certificate verification |
-| `autoUpdate` | Downloads and verifies updates at startup and installs them after exit. Disabled by default and ignored in the official Docker image |
+| `autoUpdate` | Downloads and verifies updates at startup and installs them after exit. Disabled by default and ignored by the official Docker image and installer-managed Linux services |
 
 `logsExpire` and `logsMaxMB` work independently; setting one to `0` does not disable the other. Maintenance runs at startup and hourly, removing older logs first. Retaining today's logs and active files means storage may temporarily exceed the budget.
 
@@ -75,6 +75,7 @@ manager:
 - `achievement.enable` controls scheduling. Set `achievement.targets` on the [WebUI home page](/en/guide/webui#choose-automatic-achievements) to select achievements for manual and scheduled runs. Omitting it enables the four defaults shown above. Set it to `[]` to turn all off. Other choices are `border25`, `twitchHive`, `twitchNexus`, `readNews`, `watchVideos`, and `enterGameVault`.
   - `readNews` targets `Read 1000 News Articles` and `watchVideos` targets `Watch 1000 Videos`. Both start with pages 35 and 34, then move to pages 33 and 32, and so on.
   - News and video tasks can run together. Each saves progress separately per account. After a restart or a change of date, the next run finishes the unread posts in the current batch first. Each visits up to two pages and 30 posts per local calendar day, waiting 1–3 minutes between posts. Schedule the job once a day and allow about 90 minutes.
+  - The task skips a post if it returns HTTP 404 or 410 or if a missing link in an older progress file cannot be recovered from the original pages. If the site rejects a view, the task retries once on the next run. A second rejection skips the post. The progress file records skipped IDs in `skippedIds` and excludes them from the viewed count. Cancellation, rate limits, and network errors preserve the current position.
   - After finishing page 1, each task stops and checks its achievement again. If it is still incomplete, the task logs a warning and sends a one-time notification when `pusher.enable` is on. Failed notifications are retried on the next achievement run.
   - `enterGameVault` targets `Enter Game-Vault 24 times`. It visits [Game-Vault](https://na.alienwarearena.com/marketplace/game-vault) up to 30 times a day, sending a heartbeat for that page after each visit and waiting 1–3 minutes at random between visits. It saves progress per account and resumes if restarted the same day.
   - Only days with 30 visits and 30 successful heartbeats count. After four such days, which need not be consecutive, the program checks the achievement again. If it is still incomplete, the program turns off `enterGameVault` and sends an alert when `pusher.enable` is on. Turning it back on resets the current account’s local visit count, day count, and pending wait on the next run. You can start again the same day.

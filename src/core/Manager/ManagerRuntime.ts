@@ -20,7 +20,7 @@ import { Scheduler } from './Scheduler';
 import { getManagerListenHost } from '../../server/network';
 import { AchievementJob, ArtifactJob, DailyQuestJob } from './jobs';
 import type { JobName, JobResult, JobSnapshot } from './Job';
-import { isContainerRuntime, scheduleUpdate, UpdateInstallerError } from '../../tools/update';
+import { getUpdateMode, isContainerRuntime, scheduleUpdate, UpdateInstallerError } from '../../tools/update';
 // @ts-ignore 由构建流程以文本形式导入。
 import CHANGELOG from '../../CHANGELOG.txt';
 // @ts-ignore 在构建期间由 YAML 生成。
@@ -137,11 +137,12 @@ class ManagerRuntime {
     if (!this.loaded.raw.autoUpdate || process.argv.includes('--no-update')) {
       return false;
     }
-    if (isContainerRuntime()) {
-      new Logger(`${time()}${__('containerUpdateInstructions')}`);
-      return false;
-    }
     try {
+      const mode = getUpdateMode();
+      if (mode !== 'in-place') {
+        new Logger(`${time()}${__(mode === 'container' ? 'containerUpdateInstructions' : 'linuxServiceUpdateInstructions')}`);
+        return false;
+      }
       const update = await scheduleUpdate({
         currentVersion: this.version,
         proxy: this.loaded.raw.proxy,
