@@ -484,6 +484,7 @@ twitchAutoAuthorizing: Twitch 扩展未授权，正在自动授权 Arena Rewards
 twitchAutoAuthorizationNoChannel: 未找到可用于授权的 Twitch 频道扩展，本轮跳过 Twitch 任务，请稍后重试或手动授权。
 twitchAutoAuthorizationSucceeded: Twitch 扩展自动授权成功！
 twitchAutoAuthorizationFailed: Twitch 扩展授权未生效，本轮跳过 Twitch 任务，请稍后重试或手动授权。
+containerUpdateInstructions: Docker 部署不支持原地更新，请在宿主机拉取新版镜像并重建容器。
 updatePrepared: AWA-Helper %s 已下载并通过校验，将在当前进程退出后安装。
 managerWeakSecretWarning: '警告：manager.secret 当前长度为 %s，建议至少使用 16 个字符。'
 deprecatedSteamProxyTarget: '警告：proxy.enable 中的 steam 已弃用且不会控制独立请求；请按目标改用 awa 或 asf。'
@@ -588,7 +589,10 @@ taskPartiallyCompleted: 任务已结束，但有部分操作未完成。
 "settings.Invalid format": "格式无效"
 "settings.Select a supported option": "请选择有效选项"
 "settings.Select supported options": "请选择有效选项"
-"settings.Changed in another form. Reload this page before saving, or enter the latest values.": "此项已在其他表单中修改。请重新加载页面或输入最新值后再保存。"
+"settings.No changes to save.": "没有需要保存的更改。"
+"settings.This field changed elsewhere. Reload the page or enter its latest value.": "此项已被其他操作修改，请刷新页面或输入最新值后再保存。"
+"settings.Missing configuration version. Reload the page.": "缺少配置版本，请刷新页面后再保存。"
+"settings.Configuration changed during save. Please retry.": "保存期间配置发生了变化，请重试。"
 "settings.Expected array": "需要数组"
 "settings.Cannot extend this array item": "无法添加此数组项目"
 "settings.Array cannot be extended": "此数组不支持添加项目"

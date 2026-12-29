@@ -34,7 +34,7 @@ const SettingsApi = (() => {
       Authorization: `Bearer ${secret}`
     };
   }
-  async function getConfig(signal?: AbortSignal): Promise<SettingsData> {
+  async function getConfig(signal?: AbortSignal): Promise<{ config: SettingsData; revision: string }> {
     // 若不明确请求文本响应，Axios 也会尝试解析以 YAML 类型返回的 JSON。
     const response = await axios.get('/api/config', {
       headers: authorization(),
@@ -46,16 +46,25 @@ const SettingsApi = (() => {
     }
     let data: unknown;
     try {
-      data = jsyaml.load(response.data);
+      data = jsyaml.load(response.data, {
+        schema: jsyaml.CORE_SCHEMA
+      });
     } catch {
       throw new Error(SettingsI18n.t('Invalid configuration YAML'));
     }
     if (!SettingsModel.isRecord(data)) {
       throw new Error(SettingsI18n.t('Configuration must be a mapping.'));
     }
-    return data;
+    const revision = response.headers.etag;
+    if (typeof revision !== 'string' || !revision) {
+      throw new Error(SettingsI18n.t('Missing configuration version. Reload the page.'));
+    }
+    return {
+      config: data,
+      revision
+    };
   }
-  async function setConfig(config: SettingsData, type: SettingsTemplate['type']): Promise<boolean> {
+  async function setConfig(config: SettingsData, type: SettingsTemplate['type'], revision: string): Promise<boolean> {
     const data = type === 'json' ? JSON.stringify(config, null, 2) : jsyaml.dump(config, {
       lineWidth: -1,
       forceQuotes: true
@@ -63,7 +72,10 @@ const SettingsApi = (() => {
     const response = await axios.put('/api/config', {
       config: data
     }, {
-      headers: authorization()
+      headers: {
+        ...authorization(),
+        'If-Match': revision
+      }
     });
     if (response.status !== 200) {
       throw new Error(SettingsI18n.t('Save configuration failed: %s', String(response.status)));

@@ -10,7 +10,7 @@
   const {
     element, button
   } = SettingsView;
-  let baseline: SettingsData | undefined;
+  let ready = false;
   let loading = false;
   let saving = false;
   let loadVersion = 0;
@@ -31,8 +31,9 @@
     document.querySelector('#modal')!.classList.add('open');
   }
   function updateBusy(): void {
+    editor.inert = loading || saving;
     editor.querySelectorAll<HTMLButtonElement>('button[type="submit"]').forEach((submit) => {
-      submit.disabled = loading || saving || !baseline;
+      submit.disabled = loading || saving || !ready;
     });
     (document.querySelector('#loadRemoteFile') as HTMLButtonElement).disabled = loading || saving;
     retry.disabled = loading || saving;
@@ -55,7 +56,6 @@
     };
     templates.forEach((template, index) => {
       const scope = SettingsModel.createScope(template.body, config);
-      let savedBaseline = config;
       const form = element('form', 'settings-form');
       form.id = `settings-form-${index}`;
       form.dataset.type = template.type;
@@ -68,6 +68,9 @@
         form.append(quote);
       }
       const view = SettingsView.render(form, scope);
+      // 浏览器会按选项顺序读取多选框。保留文件中未经用户改动的原始顺序。
+      view.sync();
+      scope.initial = SettingsModel.formValues(scope);
       const submit = button(SettingsI18n.t('Save'), 'btn btn-primary settings-save');
       submit.type = 'submit';
       const footer = element('div', 'settings-savebar');
@@ -75,21 +78,27 @@
       form.append(footer);
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (loading || saving || !baseline) {
+        if (loading || saving || !ready) {
           return;
         }
         try {
           if (!view.validate()) {
             return;
           }
-          const edited = SettingsModel.serialize(scope, baseline);
-          SettingsModel.assertCompatible(scope, savedBaseline, baseline, edited);
+          const edited = SettingsModel.formValues(scope);
+          if (SettingsModel.equalValue(scope.initial, edited)) {
+            message(SettingsI18n.t('No changes to save.'));
+            return;
+          }
           saving = true;
           submit.textContent = SettingsI18n.t('Saving...');
           updateBusy();
-          const restartRequired = await SettingsApi.setConfig(edited, template.type);
-          baseline = edited;
-          savedBaseline = edited;
+          const latest = await SettingsApi.getConfig();
+          const merged = SettingsModel.serialize(scope, latest.config, edited);
+          const restartRequired = await SettingsApi.setConfig(merged, template.type, latest.revision);
+          // 此表单未显示其他页面提交的新值，后续冲突检查仍以用户看到的值为准。
+          scope.base = SettingsModel.serialize(scope, scope.base, edited);
+          scope.initial = edited;
           message(restartRequired ? SettingsI18n.t('Saved. Restart required for the changed server settings.') : SettingsI18n.t('Success'));
         } catch (error) {
           message(SettingsApi.formatRequestError(error), true);
@@ -132,19 +141,21 @@
         return;
       }
       const templates = SettingsModel.parseTemplates(text);
-      const config = await SettingsApi.getConfig(controller.signal);
+      const {
+        config
+      } = await SettingsApi.getConfig(controller.signal);
       if (version !== loadVersion) {
         return;
       }
       mount(templates, config);
-      baseline = config;
+      ready = true;
       retry.hidden = true;
       ['#file-selector', '#loadRemoteFileLabel', '#loadRemoteFileInput'].forEach((selector) => {
         (document.querySelector(selector) as HTMLElement).hidden = true;
       });
     } catch (error) {
       if (version === loadVersion) {
-        baseline = undefined;
+        ready = false;
         retry.hidden = false;
         message(SettingsApi.formatRequestError(error), true);
       }

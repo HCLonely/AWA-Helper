@@ -11,7 +11,7 @@ import { ProcessLock } from './tools/process/ProcessLock';
 import { runHealthcheck } from './tools/process/healthcheck';
 import { TrayBridge } from './tools/process/TrayBridge';
 import { ConfigNotFoundError, loadConfig } from './tools/config';
-import { scheduleUpdate, UpdateInstallerError } from './tools/update';
+import { isContainerRuntime, scheduleUpdate, UpdateInstallerError } from './tools/update';
 import { initializeI18n } from './tools/i18n';
 import { Logger } from './tools/logging';
 import { formatLogValue } from './tools/logging/sanitize';
@@ -140,7 +140,7 @@ const main = async (): Promise<number> => {
   if (command.kind === 'run' && command.deprecatedHelper) {
     console.warn('[deprecated] --helper is retained for compatibility; use --daily instead.');
   }
-  const lock = process.env.AWA_HELPER_CONTAINER === 'true'
+  const lock = isContainerRuntime()
     ? undefined
     : new ProcessLock(path.join('data', 'manager.lock'));
   if (lock && !await lock.acquire()) {

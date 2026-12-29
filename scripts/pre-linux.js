@@ -19,6 +19,27 @@ fs.rmSync('output/update.bat', {
   force: true
 });
 
-fs.writeFileSync('output/AWA-Manager.sh', 'SCRIPT_DIR=$(cd $(dirname ${BASH_SOURCE[0]}); pwd)\ncd ${SCRIPT_DIR}\nchmod +x ./AWA-Helper\n./AWA-Helper --manager');
-fs.writeFileSync('output/AWA-DailyQuest.sh', 'SCRIPT_DIR=$(cd $(dirname ${BASH_SOURCE[0]}); pwd)\ncd ${SCRIPT_DIR}\nchmod +x ./AWA-Helper\n./AWA-Helper --daily');
-fs.writeFileSync('output/update.sh', 'SCRIPT_DIR=$(cd $(dirname ${BASH_SOURCE[0]}); pwd)\ncd ${SCRIPT_DIR}\nkill -9 $(pidof AWA-Helper)\nchmod +x ./AWA-Helper\n./AWA-Helper --update');
+// 用可执行文件自身解析管理进程锁，脚本无需依赖 pidof 或额外的 JSON 解析器。
+const writeLauncher = (name, command) => {
+  const lines = [
+    '#!/bin/sh',
+    'set -eu',
+    'CDPATH="" cd -P "$(dirname -- "$0")" || exit 1'
+  ];
+  if (command === '--update') {
+    lines.push(
+      'if [ -f ./AWA-Update.sh ]; then',
+      '  echo "This installation is managed by a service. Run ./AWA-Update.sh instead." >&2',
+      '  exit 1',
+      'fi'
+    );
+  }
+  lines.push('chmod +x ./AWA-Helper', `exec ./AWA-Helper ${command}`, '');
+  const target = `output/${name}.sh`;
+  fs.writeFileSync(target, lines.join('\n'));
+  fs.chmodSync(target, 0o755);
+};
+
+writeLauncher('AWA-Manager', '--manager');
+writeLauncher('AWA-DailyQuest', '--daily');
+writeLauncher('update', '--update');

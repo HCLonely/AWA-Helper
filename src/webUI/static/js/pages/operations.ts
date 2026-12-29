@@ -18,6 +18,7 @@
       element.textContent = element.dataset.en!;
     });
   }
+  const timezoneInput = document.querySelector<HTMLInputElement>('#schedule-timezone')!;
   const status = document.querySelector<HTMLElement>('#operations-status')!;
   const headers = (): Record<string, string> => {
     const secret = sessionStorage.getItem('managerServerSecret') || localStorage.getItem('managerServerSecret');
@@ -112,6 +113,7 @@
     cron: string;
     timezone: string;
     active: boolean;
+    previewError?: boolean;
     nextRuns: string[]
   };
   type Check = {
@@ -134,6 +136,7 @@
         headers: auth
       }),
       axios.get<{
+        timezone: string;
         schedules: Schedule[]
       }>('/api/schedules', {
         headers: auth
@@ -165,6 +168,7 @@
     }
     if (schedules.status === 'fulfilled') {
       const items = schedules.value.data.schedules;
+      timezoneInput.placeholder = schedules.value.data.timezone;
       metric('metric-schedules', items.filter((item) => item.active).length);
       const container = document.querySelector<HTMLElement>('#schedule-list')!; container.replaceChildren();
       if (!items.length) {
@@ -173,7 +177,13 @@
       items.forEach((item) => {
         const element = card(container, item.name, item.active ? t('已启用', 'Active') : t('未启用', 'Inactive'), item.active ? 'active' : 'neutral',
           `${describe(item.cron)}\n${item.cron} · ${item.timezone}`);
-        const upcoming = document.createElement('p'); upcoming.textContent = t('未来五次执行（计划时区）', 'Next five runs (schedule timezone)'); element.append(upcoming);
+        const upcoming = document.createElement('p');
+        element.append(upcoming);
+        if (item.previewError) {
+          upcoming.textContent = t('无法计算下次执行时间，请检查表达式和时区。', 'Cannot calculate the next run. Check the expression and time zone.');
+          return;
+        }
+        upcoming.textContent = t('未来五次执行（计划时区）', 'Next five runs (schedule timezone)');
         const list = document.createElement('ol'); item.nextRuns.forEach((time) => {
           const entry = document.createElement('li'); entry.textContent = displayTime(time, item.timezone); list.append(entry);
         }); element.append(list);
@@ -245,8 +255,9 @@
     },
     preview: async () => {
       const cron = document.querySelector<HTMLInputElement>('#schedule-cron')!.value;
-      const timezone = document.querySelector<HTMLInputElement>('#schedule-timezone')!.value;
+      const timezone = timezoneInput.value.trim();
       const response = await axios.post<{
+        timezone: string;
         nextRuns: string[]
       }>('/api/schedules/preview', {
         cron,
@@ -254,7 +265,8 @@
       }, {
         headers: headers()
       });
-      document.querySelector<HTMLElement>('#schedule-preview')!.textContent = `${describe(cron)} · ${timezone}\n${response.data.nextRuns.map((time) => displayTime(time, timezone)).join('\n')}`;
+      const zone = response.data.timezone;
+      document.querySelector<HTMLElement>('#schedule-preview')!.textContent = `${describe(cron)} · ${zone}\n${response.data.nextRuns.map((time) => displayTime(time, zone)).join('\n')}`;
     }
   };
   root.querySelectorAll<HTMLButtonElement>('[data-operation]').forEach((button) => button.addEventListener('click', async () => {
@@ -279,7 +291,6 @@
       button.disabled = false;
     }
   }));
-  document.querySelector<HTMLInputElement>('#schedule-timezone')!.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (sessionStorage.getItem('managerServerSecret') || localStorage.getItem('managerServerSecret')) {
     root.querySelector<HTMLButtonElement>('[data-operation=refresh]')!.click();
   } else {

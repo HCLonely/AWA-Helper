@@ -20,7 +20,7 @@ import { Scheduler } from './Scheduler';
 import { getManagerListenHost } from '../../server/network';
 import { AchievementJob, ArtifactJob, DailyQuestJob } from './jobs';
 import type { JobName, JobResult, JobSnapshot } from './Job';
-import { scheduleUpdate, UpdateInstallerError } from '../../tools/update';
+import { isContainerRuntime, scheduleUpdate, UpdateInstallerError } from '../../tools/update';
 // @ts-ignore 由构建流程以文本形式导入。
 import CHANGELOG from '../../CHANGELOG.txt';
 // @ts-ignore 在构建期间由 YAML 生成。
@@ -88,7 +88,7 @@ class ManagerRuntime {
     } = this.loaded.raw;
     new Logger(`${time()}${webUI?.enable === false
       ? __('managerWebUiDisabled')
-      : __('managerWebUiStarting', getManagerListenHost(webUI?.local, process.env.AWA_HELPER_CONTAINER === 'true'), String(webUI?.port || 2345))}`);
+      : __('managerWebUiStarting', getManagerListenHost(webUI?.local, isContainerRuntime()), String(webUI?.port || 2345))}`);
     await this.server.start();
     if (this.shutdownSignalled) {
       await this.stop();
@@ -135,6 +135,10 @@ class ManagerRuntime {
 
   private async scheduleAutomaticUpdate(): Promise<boolean> {
     if (!this.loaded.raw.autoUpdate || process.argv.includes('--no-update')) {
+      return false;
+    }
+    if (isContainerRuntime()) {
+      new Logger(`${time()}${__('containerUpdateInstructions')}`);
       return false;
     }
     try {
@@ -254,6 +258,7 @@ class ManagerRuntime {
       try {
         await this.coordinator.stopAll();
       } finally {
+        this.coordinator.history.flush();
         try {
           await this.maintaining;
           await this.server.stop();

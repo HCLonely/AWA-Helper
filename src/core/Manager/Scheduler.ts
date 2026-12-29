@@ -2,7 +2,6 @@
  * @file src/core/Manager/Scheduler.ts
  * @description 将 Cron 配置转换为 Manager 作业请求，并管理计划任务的启停。
  */
-import { CronExpressionParser } from 'cron-parser';
 import type { JobName } from './Job';
 import * as cron from 'node-cron';
 import type { NormalizedManagerConfig } from '../../tools/config/types';
@@ -10,7 +9,7 @@ import { Logger, time } from '../../tools';
 import type { JobCoordinator } from './JobCoordinator';
 
 class Scheduler {
-  private readonly tasks: cron.ScheduledTask[] = [];
+  private readonly tasks = new Map<string, cron.ScheduledTask>();
   private started = false;
   private generation = 0;
   private readonly cancellations = new Map<JobName, number>();
@@ -44,7 +43,7 @@ class Scheduler {
     }, index) => {
       this.schedule(`artifact#${index + 1}`, expression, () => this.restart('artifact', ids));
     });
-    new Logger(`${time()}${__('schedulerStarted', String(this.tasks.length))}`);
+    new Logger(`${time()}${__('schedulerStarted', String(this.tasks.size))}`);
   }
 
   /**
@@ -53,11 +52,11 @@ class Scheduler {
    */
   stop(): void {
     this.generation++;
-    if (this.tasks.length > 0) {
-      new Logger(`${time()}${__('schedulerStopping', String(this.tasks.length))}`);
+    if (this.tasks.size > 0) {
+      new Logger(`${time()}${__('schedulerStopping', String(this.tasks.size))}`);
     }
     this.tasks.forEach((task) => task.destroy());
-    this.tasks.length = 0;
+    this.tasks.clear();
     this.started = false;
   }
 
@@ -76,23 +75,28 @@ class Scheduler {
 
   /**
    * 调度任务。
+   * @param name - 与计划列表中的名称对应。
    * @param expression - 定义任务执行时间的 Cron 表达式，类型为 `string`。
    * @param action - 满足条件时调用的处理函数，类型为 `() => Promise<unknown>`。
    * @returns `void`，该函数仅执行副作用，不返回值。
    */
   private schedule(name: string, expression: string, action: () => Promise<unknown>): void {
-    if (!cron.validate(expression)) {
+    let task: cron.ScheduledTask | undefined;
+    try {
+      task = Scheduler.createTask(expression, this.config.timezone, () => {
+        new Logger(`${time()}${__('schedulerTriggered', name)}`);
+        void action()
+          .then(() => new Logger(`${time()}${__('schedulerTriggerCompleted', name)}`))
+          .catch((error) => new Logger(`${time()}${__('schedulerTriggerFailed', name, error instanceof Error ? error.message : String(error))}`));
+      });
+      task.start();
+      this.tasks.set(name, task);
+    } catch {
+      // 即使语法合法也可能不存在下次执行日期，例如 2 月 31 日。
+      void task?.destroy();
       new Logger(`${time()}${__('invalidCronExpression', expression)}`);
       return;
     }
-    this.tasks.push(cron.schedule(expression, () => {
-      new Logger(`${time()}${__('schedulerTriggered', name)}`);
-      void action()
-        .then(() => new Logger(`${time()}${__('schedulerTriggerCompleted', name)}`))
-        .catch((error) => new Logger(`${time()}${__('schedulerTriggerFailed', name, error instanceof Error ? error.message : String(error))}`));
-    }, {
-      timezone: this.config.timezone
-    }));
     new Logger(`${time()}${__('schedulerRegistered', name, expression)}`);
   }
 
@@ -121,58 +125,56 @@ class Scheduler {
     ];
   }
 
-  static occurrences(expression: string, timezone: string, now: Date, count: number): string[] {
-    if (expression.length > 200 || !cron.validate(expression)) {
+  /** 注册、预览和已注册任务使用相同的解析器、时区与日历规则。 */
+  private static createTask(expression: string, timezone: string | undefined, action: () => void): cron.ScheduledTask {
+    if (!cron.validate(expression)) {
       throw new Error('Invalid cron expression');
     }
+    // 在注册临时任务前校验时区，避免无效时区导致 destroy() 也抛错，遗留无效任务。
+    const zone = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
     new Intl.DateTimeFormat('en', {
-      timeZone: timezone
-    }).format(now);
-    const matcher = cron.createTask(expression, () => {}, {
-      timezone
+      timeZone: zone
     });
-    try {
-      let iterator = CronExpressionParser.parse(expression, {
-        currentDate: now,
-        tz: timezone
-      });
-      const dates: string[] = [];
-      for (let attempts = 0; attempts < 36600 && dates.length < count; attempts++) {
-        const candidate = iterator.next().toDate();
-        if (matcher.match(candidate)) {
-          dates.push(candidate.toISOString()); continue;
-        }
-        // 跳过不匹配日期的剩余时间，避免逐秒扫描。
-        const midnight = CronExpressionParser.parse('0 0 0 * * *', {
-          currentDate: candidate,
-          tz: timezone
-        });
-        const boundary = new Date(midnight.next().toDate().getTime() - 1);
-        iterator = CronExpressionParser.parse(expression, {
-          currentDate: boundary,
-          tz: timezone
-        });
-      }
-      if (dates.length !== count) {
-        throw new Error('No matching date within 100 years');
-      }
-      return dates;
-    } finally {
-      void matcher.destroy();
-    }
+    return cron.createTask(expression, action, {
+      timezone: zone
+    });
   }
 
-  static preview(expression: string, timezone: string, now = new Date()): string[] {
-    return Scheduler.occurrences(expression, timezone, now, 5);
+  static preview(expression: string, timezone: string): string[] {
+    const task = Scheduler.createTask(expression, timezone, () => {});
+    try {
+      return task.getNextRuns(5).map((date) => date.toISOString());
+    } finally {
+      void task.destroy();
+    }
   }
 
   list() {
-    return this.definitions().map((item) => ({
-      ...item,
-      timezone: this.config.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
-      active: this.started,
-      nextRuns: Scheduler.preview(item.cron, this.config.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone)
-    }));
+    const timezone = this.config.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return this.definitions().map((item) => {
+      const task = this.tasks.get(item.name);
+      const schedule = {
+        ...item,
+        timezone,
+        active: !!task
+      };
+      try {
+        const nextRuns = task
+          ? task.getNextRuns(5).map((date) => date.toISOString())
+          : Scheduler.preview(item.cron, timezone);
+        return {
+          ...schedule,
+          nextRuns
+        };
+      } catch {
+        // 单个旧配置或无可用日期的表达式不能影响其他计划。
+        return {
+          ...schedule,
+          nextRuns: [],
+          previewError: true
+        };
+      }
+    });
   }
 
   /**

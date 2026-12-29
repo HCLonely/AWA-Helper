@@ -7,7 +7,7 @@ import type { TaskOutcome } from '../../TaskOutcome';
 import chalk from 'chalk';
 import { Logger, time } from '../../../tools';
 import type { BattlePassReward, BattlePassSnapshot } from '../../../client/AWA/types';
-import type { BattlePassFailedState, BattlePassRunState } from '../DailyQuestState';
+import type { BattlePassRunState } from '../DailyQuestState';
 import { DailyQuestRuntime } from '../DailyQuestRuntime';
 
 export class BattlePassTask {
@@ -31,13 +31,7 @@ export class BattlePassTask {
     } catch (error) {
       logger.log(chalk.red(__('logStatusError')));
       new Logger(error);
-      runtime.state.battlePass = {
-        status: runtime.state.battlePass?.status === 'not-joined' ? 'not-joined' : 'unknown',
-        claimedCount: 0,
-        rewardTotal: 0,
-        claimed: [],
-        failed: []
-      };
+      BattlePassTask.markReadError(runtime);
       return false;
     }
   }
@@ -67,20 +61,22 @@ export class BattlePassTask {
         return false;
       }
 
+      const claimedIds = new Set(battlePass.claimed.map((reward) => reward.milestoneId));
       const claimable = snapshot.rewards
-        .filter((reward) => reward.state === 'unlockable' && !!reward.claim)
+        .filter((reward) => reward.state === 'unlockable' && !!reward.claim && !claimedIds.has(reward.milestoneId))
         .sort((left, right) => left.index - right.index);
-      const accepted: BattlePassReward[] = [];
+      const attempted = new Set<number>();
       for (const reward of claimable) {
         if (signal?.aborted) {
           return false;
         }
-        const result = await runtime.awa.battlePass.claim(currentUrl, reward);
-        if (result.ok) {
-          accepted.push(reward);
-        } else {
-          battlePass.failed.push(BattlePassTask.failure(reward, result.reason));
+        if (attempted.has(reward.milestoneId)) {
+          continue;
         }
+        attempted.add(reward.milestoneId);
+        const result = await runtime.awa.battlePass.claim(currentUrl, reward);
+        // 接口返回成功仍须页面确认。若此时中断，后续复查也能补齐已领取的明细。
+        BattlePassTask.recordAttempt(battlePass, reward, result.ok ? 'verification-failed' : result.reason);
       }
 
       if (signal?.aborted) {
@@ -88,35 +84,14 @@ export class BattlePassTask {
       }
       if (claimable.length > 0) {
         const refreshed = await runtime.awa.battlePass.getPage(currentUrl);
-        battlePass.status = refreshed.status;
-        battlePass.claimedCount = refreshed.claimedCount;
-        battlePass.rewardTotal = refreshed.rewardTotal;
-        const claimedIds = new Set(refreshed.rewards
-          .filter((reward) => reward.state === 'claimed')
-          .map((reward) => reward.milestoneId));
-        for (const reward of accepted) {
-          if (claimedIds.has(reward.milestoneId)) {
-            battlePass.claimed.push({
-              name: reward.name,
-              milestoneId: reward.milestoneId
-            });
-          } else {
-            battlePass.failed.push(BattlePassTask.failure(reward, 'verification-failed'));
-          }
-        }
+        BattlePassTask.applySnapshot(runtime, refreshed);
       }
       logger.log(battlePass.failed.length > 0 ? chalk.yellow(__('battlePassPartial')) : chalk.green(__('logStatusOk')));
       return true;
     } catch (error) {
       logger.log(chalk.red(__('logStatusError')));
       new Logger(error);
-      runtime.state.battlePass = {
-        status: runtime.state.battlePass?.status === 'not-joined' ? 'not-joined' : 'unknown',
-        claimedCount: 0,
-        rewardTotal: 0,
-        claimed: [],
-        failed: []
-      };
+      BattlePassTask.markReadError(runtime);
       return false;
     }
   }
@@ -195,23 +170,61 @@ export class BattlePassTask {
     }
   }
 
-  private static failure(reward: BattlePassReward, reason: string): BattlePassFailedState {
-    return {
-      name: reward.name,
-      milestoneId: reward.milestoneId,
-      reason
-    };
-  }
-
-  private static applySnapshot(runtime: DailyQuestRuntime, snapshot: BattlePassSnapshot): BattlePassRunState {
-    const state: BattlePassRunState = {
-      status: snapshot.status,
-      claimedCount: snapshot.claimedCount,
-      rewardTotal: snapshot.rewardTotal,
+  private static stateForPass(runtime: DailyQuestRuntime): BattlePassRunState {
+    const {
+      battlePass, battlePassUrl
+    } = runtime.state;
+    if (battlePass && (!battlePassUrl || !battlePass.passUrl || battlePass.passUrl === battlePassUrl)) {
+      battlePass.passUrl ??= battlePassUrl;
+      return battlePass;
+    }
+    runtime.state.battlePass = {
+      passUrl: battlePassUrl,
+      status: 'unknown',
+      claimedCount: 0,
+      rewardTotal: 0,
       claimed: [],
       failed: []
     };
-    runtime.state.battlePass = state;
+    return runtime.state.battlePass;
+  }
+
+  private static markReadError(runtime: DailyQuestRuntime): void {
+    const state = BattlePassTask.stateForPass(runtime);
+    if (state.status !== 'not-joined') {
+      state.status = 'unknown';
+    }
+  }
+
+  private static recordAttempt(state: BattlePassRunState, reward: BattlePassReward, reason: string): void {
+    const {
+      name, milestoneId
+    } = reward;
+    state.failed = state.failed.filter((entry) => entry.milestoneId !== milestoneId);
+    state.failed.push({
+      name,
+      milestoneId,
+      reason
+    });
+  }
+
+  private static applySnapshot(runtime: DailyQuestRuntime, snapshot: BattlePassSnapshot): BattlePassRunState {
+    const state = BattlePassTask.stateForPass(runtime);
+    state.status = snapshot.status;
+    state.claimedCount = Math.max(state.claimedCount, snapshot.claimedCount);
+    state.rewardTotal = snapshot.rewardTotal || state.rewardTotal;
+    // 只核对本轮尝试过的里程碑，不将往日已领的奖励计入本次推送。
+    const confirmed = new Set(snapshot.rewards.filter((reward) => reward.state === 'claimed').map((reward) => reward.milestoneId));
+    state.failed = state.failed.filter((entry) => {
+      if (!confirmed.has(entry.milestoneId)) {
+        return true;
+      }
+      state.claimed.push({
+        name: entry.name,
+        milestoneId: entry.milestoneId
+      });
+      return false;
+    });
     return state;
   }
 }

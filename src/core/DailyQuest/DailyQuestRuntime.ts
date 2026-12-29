@@ -479,11 +479,12 @@ export class DailyQuestRuntime {
       return;
     }
     const previous = this.state.communityEvents;
+    let games: CommunityEventMetadata[] = [];
     // 获取页面失败时也不能继续使用过期或已删除的游戏配置。
     try {
-      const valid = parseCommunityEventMetadataList(readCommunityEventData(this.communityEventFile));
+      games = parseCommunityEventMetadataList(readCommunityEventData(this.communityEventFile));
       previous.forEach((event) => {
-        if (!valid.some((game) => game.gameId === event.gameId && (!game.eventPath || game.eventPath === event.path))) {
+        if (!games.some((game) => game.gameId === event.gameId && (!game.eventPath || game.eventPath === event.path))) {
           event.gameId = undefined;
         }
       });
@@ -503,13 +504,19 @@ export class DailyQuestRuntime {
       this.state.communityEvents = [];
       return;
     }
-    const games = await this.resolveCommunityEventMetadata();
+    let syncAttempted = false;
     const events: SteamCommunityEventState[] = [];
     for (const listing of listings) {
       const logger = new Logger(`${time()}${__('gettingSteamCommunityEvent')} [${listing.title}]`, false);
       try {
         const page = await this.awa.communityEvent.getEvent(listing.path);
-        const metadata = matchCommunityEventMetadata(games, listing, page);
+        let metadata = matchCommunityEventMetadata(games, listing, page);
+        // 本地记录均在有效期内也可能漏掉新活动。每轮只拉取一次完整列表，失败后沿用有效记录。
+        if (!metadata && isCommunityEventActive(page) && this.autoSyncSteamCommunityEvent && !syncAttempted) {
+          syncAttempted = true;
+          games = await this.resolveCommunityEventMetadata(true);
+          metadata = matchCommunityEventMetadata(games, listing, page);
+        }
         const state: SteamCommunityEventState = {
           path: listing.path,
           gameName: metadata?.gameName || listing.title,
@@ -577,12 +584,12 @@ export class DailyQuestRuntime {
   }
 
   /** 保留与当前时间相差不超过 15 天的手工配置，远程数据只补充缺失或过期的游戏。 */
-  private async resolveCommunityEventMetadata(): Promise<CommunityEventMetadata[]> {
+  private async resolveCommunityEventMetadata(missingActiveGame = false): Promise<CommunityEventMetadata[]> {
     let valid: CommunityEventMetadata[] = [];
     try {
       const saved = readCommunityEventData(this.communityEventFile);
       valid = parseCommunityEventMetadataList(saved);
-      if (!this.autoSyncSteamCommunityEvent || (valid.length && valid.length === saved.games.length)) {
+      if (!this.autoSyncSteamCommunityEvent || (!missingActiveGame && valid.length && valid.length === saved.games.length)) {
         return valid;
       }
       const remote = await fetchCommunityEventMetadata(saved.sourceUrl);
@@ -591,6 +598,9 @@ export class DailyQuestRuntime {
         return parseCommunityEventMetadataList(latest);
       }
       const merged = [...valid, ...remote.filter((game) => !valid.some((entry) => entry.gameId === game.gameId || (game.eventPath && entry.eventPath === game.eventPath)))];
+      if (merged.length === valid.length) {
+        return valid;
+      }
       return saveCommunityEventData(this.communityEventFile, saved.sourceUrl, merged).games;
     } catch (error) {
       new Logger(error instanceof Error ? __(error.message) : String(error));

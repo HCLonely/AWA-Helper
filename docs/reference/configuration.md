@@ -46,7 +46,7 @@ autoUpdate: false
 | `logsMaxMB` | 日志总容量预算，默认 `512` MiB；`0` 关闭容量限制，当天及正在写入的日志不会删除 |
 | `debug.http` | 默认 `false`；开启后记录 HTTP 地址、状态码和耗时，不记录请求头、请求体和 URL 查询参数 |
 | `TLSRejectUnauthorized` | 是否校验 TLS 证书 |
-| `autoUpdate` | 启动时下载、校验新版，并在进程退出后安装，默认关闭 |
+| `autoUpdate` | 启动时下载、校验新版，并在进程退出后安装。默认关闭，官方 Docker 镜像忽略此项 |
 
 `logsExpire` 和 `logsMaxMB` 独立生效；仅将其中一项设为 `0` 不会关闭另一项。日志清理在启动时及之后每小时执行，先处理较早的日志。因为保留当天及正在写入的文件，总容量可能暂时超过预算。
 
@@ -73,8 +73,8 @@ manager:
 - `secret` 是 Manager API 密钥；留空时首次启动会自动生成。少于 16 个字符时程序会记录安全警告，但不会拒绝启动。
 - `dailyQuest.cron` 支持五段（分、时、日、月、周）或六段（开头增加秒）的 Cron 表达式；空字符串关闭 DailyQuest 定时计划（需同时移除旧 `managerServer` 中的 `cron` / `corn`，避免回退到旧计划）。使用 `manager.timezone` 指定的 IANA 时区；留空或省略时使用系统时区。
 - `achievement.enable` 控制定时成就任务。`achievement.targets` 指定手动和定时运行时自动完成的成就，可在 [WebUI 首页](/guide/webui#选择自动完成的成就) 修改。省略时使用示例中的四项，设为 `[]` 时全部关闭。其他可选项为 `border25`、`twitchHive`、`twitchNexus`、`readNews`、`watchVideos` 和 `enterGameVault`。
-  - `readNews` 对应 `Read 1000 News Articles`，`watchVideos` 对应 `Watch 1000 Videos`。两项都从第 35 页倒序浏览，首日浏览第 35、34 页，次日浏览第 33、32 页，依此类推。
-  - 新闻和视频可以同时运行，按账号分别保存进度。同日重启会接着上次的进度继续。按系统本地日期计算，每项每天最多浏览两页、30 个帖子，每两个帖子间随机等待 1～3 分钟。建议每天调度一次，预留约 90 分钟。
+  - `readNews` 对应 `Read 1000 News Articles`，`watchVideos` 对应 `Watch 1000 Videos`。两项都从第 35 页倒序浏览，先处理第 35、34 页，再处理第 33、32 页，依此类推。
+  - 新闻和视频可以同时运行，按账号分别保存进度。中途停止或跨日后，下一次运行会先读完这批剩余的帖子。按系统本地日期计算，每项每天最多浏览两页、30 个帖子，每两个帖子间随机等待 1～3 分钟。建议每天调度一次，预留约 90 分钟。
   - 每项浏览完第 1 页后都会停止并复查对应成就。若仍未完成，程序会记录提示，并在启用 `pusher.enable` 时推送一次。推送失败会在下次运行成就任务时重试。
   - `enterGameVault` 对应 `Enter Game-Vault 24 times`。每天最多访问 [Game-Vault](https://na.alienwarearena.com/marketplace/game-vault) 30 次，每次打开页面后以该页链接为目标发送心跳，两次访问之间随机等待 1～3 分钟。进度按账号保存，同日重启可继续。
   - 当天完成 30 次访问和心跳才计入天数。累计满 4 天（无需连续）后，程序会复查成就。若仍未完成，程序会自动关闭 `enterGameVault`，并在启用 `pusher.enable` 时推送提醒。手动重新开启后，下次运行会重置当前账号的本地访问次数、累计天数和等待时间，当天即可开始新一轮。
@@ -152,7 +152,7 @@ pusher:
 不同平台所需字段不同，具体参数请参考 [all-pusher-api](https://github.com/HCLonely/all-pusher-api)。不要把包含 Cookie、密钥或推送令牌的 `config.yml` 提交到版本库。
 
 启用时必须提供非空的 `platform` 和非空对象 `key`；可通过对象 `pusher.options` 传入平台附加选项。
-DailyQuest 结果按每日任务、在线任务、Steam、社区活动、日历奖励和 Battle Pass 分组，展示 ARP、领取进度及失败奖励；推送使用纯文本格式。
+DailyQuest 结果按每日任务、在线任务、Steam、社区活动、日历奖励和 Battle Pass 分组。一次运行中多次检查同一期 Battle Pass 时，推送会合并已确认领取的奖励名称，保留尚未成功的领取记录。同一奖励重试成功后只显示一次。推送使用纯文本格式。
 
 ### Steam 社区活动游戏信息
 
@@ -174,7 +174,7 @@ DailyQuest 结果按每日任务、在线任务、Steam、社区活动、日历�
 
 - `updateTime` 与运行机器当前时间相差超过 15 天（15 × 24 小时）时，该条游戏信息过期；恰好 15 天仍有效。
 - 启用 `joinSteamCommunityEvent` 后，程序仅从 `/control-center` 中的 `LIVE` 活动横幅发现活动，分别检查进度和加入状态。
-- `autoSyncSteamCommunityEvent` 默认关闭（省略时也关闭），设为 `true` 后，缺少或过期的游戏信息才会尝试从所选远程来源补充；关闭时仍可点击“从远程同步”手动获取。
+- `autoSyncSteamCommunityEvent` 默认关闭。设为 `true` 后，程序逐一匹配进行中的活动。只要有未完成的活动缺少有效游戏信息，就会向所选来源请求补充，每轮最多一次，并保留有效的本地条目。关闭时仍可点击“从远程同步”手动获取。
 - 无法匹配的活动会提示填写信息。
 - 已完成、已结束、未成功加入的活动不参与挂时长。等待前通过 ASF `getOwnedGames` 检查游戏拥有状态，未拥有的社区游戏会跳过，本次运行后续刷新也不会重新等待这些游戏。
 - 所有可执行社区活动与普通 Steam 任务的游戏 ID 合并去重后，只调用一次 ASF 开始挂时长；等待全部已启动任务完成后统一停止。

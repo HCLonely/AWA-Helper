@@ -80,9 +80,13 @@ export class RunHistory {
   private records: RunRecord[] = [];
   private file?: string;
   private limit = 200;
+  private pendingSave?: NodeJS.Timeout;
   storageError?: string;
 
   open(file: string, limit = 200): void {
+    this.flush();
+    this.records = [];
+    this.storageError = undefined;
     this.file = file;
     this.limit = limit;
     fs.mkdirSync(path.dirname(file), {
@@ -166,8 +170,21 @@ export class RunHistory {
       run.steps.push({
         ...step
       });
+    } else {
+      return;
     }
-    this.save();
+    // 内存状态供界面立即读取。首次变更后最多等待 250 ms，连续更新不会推迟写入。
+    if (this.file && !this.pendingSave) {
+      this.pendingSave = setTimeout(() => this.save(), 250);
+      this.pendingSave.unref();
+    }
+  }
+
+  /** 退出或切换历史文件前刷新未保存的步骤。作业开始、结束仍立即保存。 */
+  flush(): void {
+    if (this.pendingSave) {
+      this.save();
+    }
   }
 
   list(limit = this.limit): RunRecord[] {
@@ -176,7 +193,11 @@ export class RunHistory {
 
   failures(name: JobName): number {
     let count = 0;
-    for (const run of this.list().filter((item) => item.name === name && !['running', 'stopping', 'skipped'].includes(item.status))) {
+    for (let index = this.records.length - 1; index >= 0; index--) {
+      const run = this.records[index];
+      if (run.name !== name || ['running', 'stopping', 'skipped'].includes(run.status)) {
+        continue;
+      }
       if (!['failed', 'partial', 'interrupted'].includes(run.status)) {
         break;
       }
@@ -196,6 +217,8 @@ export class RunHistory {
   }
 
   private save(): void {
+    clearTimeout(this.pendingSave);
+    this.pendingSave = undefined;
     if (!this.file) {
       return;
     }

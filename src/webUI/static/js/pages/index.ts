@@ -154,15 +154,18 @@
     });
   }
   async function refreshUpdateButton(): Promise<void> {
+    dom('button.awa-helper-update').hide();
+    dom('#container-update').hide();
     try {
       const response = await axios.get('/api/version/latest');
       if (response.data?.updateAvailable === true) {
-        dom('button.awa-helper-update').show();
-      } else {
-        dom('button.awa-helper-update').hide();
+        if (response.data.updateMode === 'container') {
+          dom('#container-update').show();
+        } else {
+          dom('button.awa-helper-update').show();
+        }
       }
     } catch (error) {
-      dom('button.awa-helper-update').hide();
       console.error(error);
     }
   }

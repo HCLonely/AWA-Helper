@@ -14,9 +14,10 @@ import { formatProxy } from '../proxy';
 import { getReleaseCheck, type ReleaseAsset } from './version';
 import { withGitHubFallback } from './github';
 import { ProcessLock } from '../process/ProcessLock';
+import { stopLinuxManagerForUpdate } from './linuxManager';
 import { detectWindowsService, launchWindowsServiceUpdater, renderWindowsServiceUpdater } from './windowsService';
 
-type UpdateErrorCode = 'ALREADY_SCHEDULED' | 'UP_TO_DATE' | 'UNSUPPORTED_PLATFORM' |
+type UpdateErrorCode = 'CONTAINER_UPDATE_DISABLED' | 'ALREADY_SCHEDULED' | 'UP_TO_DATE' | 'UNSUPPORTED_PLATFORM' |
   'ASSET_NOT_FOUND' | 'UNVERIFIED_ASSET' | 'INTEGRITY_MISMATCH' | 'INVALID_ARCHIVE';
 
 interface ScheduleUpdateOptions {
@@ -44,6 +45,8 @@ class UpdateInstallerError extends Error {
 
 let scheduled = false;
 let scheduling = false;
+
+export const isContainerRuntime = (): boolean => process.env.AWA_HELPER_CONTAINER === 'true';
 
 const isSourceRuntime = (scriptPath = process.argv[1] || ''): boolean => /\.[cm]?js$/i.test(scriptPath);
 
@@ -299,6 +302,13 @@ const launchUpdater = (scriptPath: string): number => {
 export const scheduleUpdate = async ({
   currentVersion, proxy, restart, serviceHealthcheck
 }: ScheduleUpdateOptions): Promise<ScheduledUpdate> => {
+  // 容器镜像由宿主机更新，不能在退出后依赖容器内的独立安装进程。
+  if (isContainerRuntime()) {
+    const message = typeof __ === 'function'
+      ? __('containerUpdateInstructions')
+      : 'Pull the new Docker image and recreate the container.';
+    throw new UpdateInstallerError('CONTAINER_UPDATE_DISABLED', message);
+  }
   if (os.type() === 'Windows_NT' && process.argv.includes('--tray-child')) {
     if (process.stdout.destroyed || !process.stdout.writable) {
       throw new Error('Unable to coordinate the update with AWA-Manager');
@@ -396,6 +406,9 @@ export const scheduleUpdate = async ({
     const coordinateTray = restart && process.argv.includes('--tray-child');
     if (coordinateTray && (process.stdout.destroyed || !process.stdout.writable)) {
       throw new Error('Unable to coordinate the update with AWA-Manager');
+    }
+    if (process.platform === 'linux' && !isSourceRuntime() && process.argv.includes('--update')) {
+      await stopLinuxManagerForUpdate(installRoot);
     }
     const serviceUpdater = service ? await launchWindowsServiceUpdater(stageRoot, scriptPath, taskName) : undefined;
     const installerPid = serviceUpdater?.pid ?? launchUpdater(scriptPath);

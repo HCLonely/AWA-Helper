@@ -34,6 +34,7 @@ export interface JobSnapshot {
   source?: import('./RunHistory').RunSource
   name: JobName
   status: JobStatus
+  success?: boolean
   startedAt?: string
   finishedAt?: string
   message?: string

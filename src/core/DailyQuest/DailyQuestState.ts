@@ -22,6 +22,8 @@ export interface BattlePassFailedState {
   reason: string
 }
 export interface BattlePassRunState {
+  /** 避免备用入口切换到新一期时复用旧的里程碑。 */
+  passUrl?: string;
   status: 'unknown' | 'not-started' | 'not-joined' | 'active' | 'completed' | 'ended';
   claimedCount: number;
   rewardTotal: number;

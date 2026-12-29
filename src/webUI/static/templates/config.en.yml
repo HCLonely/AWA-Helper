@@ -17,7 +17,7 @@
         enable:
           name: Enable WebUI
           type: boolean
-          defaultValue: false
+          defaultValue: true
         port:
           name: WebUI port
           type: text
@@ -43,7 +43,7 @@
         the program. Unit: second, 0 means no limit.'
       type: text
       inputType: number
-      defaultValue: 0
+      defaultValue: 86400
     TLSRejectUnauthorized:
       name: Enable TLSSocket library verification
       desp: Enabled by default. If you have network problems using a proxy, you can
@@ -75,10 +75,9 @@
       name: BrowserUA
       desp: Generally no modification is needed
       type: text
-      defaultValue: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
-        like Gecko) Chrome/117.0.0.0 Safari/537.36 Edg/117.0.2045.47
+      defaultValue: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
     autoUpdate:
-      name: Verify and install updates automatically
+      name: Verify and install updates automatically (ignored in Docker)
       type: boolean
       defaultValue: false
     manager:
@@ -106,7 +105,7 @@
             cron:
               name: DailyQuest cron expression
               type: text
-              defaultValue: '3 30 14,21 * * *'
+              defaultValue: ''
         achievement:
           name: Achievement scheduling
           type: object
@@ -203,7 +202,6 @@
       - changeBorder
       - changeAvatar
       - viewNews
-      - sharePost
     # awaDailyQuestNumber1:
     #   name: 每日任务有多个时是否只做第一个？
     #   type: boolean
@@ -211,7 +209,7 @@
     joinSteamCommunityEvent:
       name: Automatically join Steam community events
       type: boolean
-      defaultValue: true
+      defaultValue: false
     autoSyncSteamCommunityEvent:
       name: Automatically fetch Steam community event game data
       desp: Fetch missing or expired game data from the selected remote source. Manual sync on the home page remains available when disabled.
@@ -280,10 +278,7 @@
           - Using a proxy when visiting the Alien Forum site
           - Use a proxy when accessing ASF
           - Use a proxy when pushing
-          defaultValue:
-          - github
-          - twitch
-          - awa
+          defaultValue: []
         protocol:
           name: Proxy protocol
           type: single-select

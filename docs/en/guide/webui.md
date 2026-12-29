@@ -26,7 +26,9 @@ The home page counts enabled achievements. Each run skips earned achievements. I
 4. Save the current group. The page validates inputs, then the server validates the full configuration.
 5. If prompted to restart for server settings, restart Manager. Use the new address after changing the port or HTTPS settings.
 
-Edits are not saved automatically. Saves build on the current configuration and preserve fields outside the template. Form saves reserialize the configuration, so original YAML comments and formatting are not retained. If loading fails, check the secret, connection, and error message, then use the retry button.
+When you click **Save**, the page reads the latest configuration and merges your edits. A displayed default leaves an omitted field unset until you change it or enable a feature that requires it. Saving an unchanged form leaves the file untouched. Writing changes reserializes the YAML and discards its original comments and formatting.
+
+If the home page, another tab, or a background job changed the same field, the page identifies the conflict. Copy any unsaved edits, reload, and check the latest value. If the file changed during the save, retry to merge again. If loading fails, check the secret, connection, and error message before retrying.
 
 You can also select or drop a local **settings template**, or enter a remote template URL. These files define the editing form; an ordinary `config.yml` cannot be imported as a template.
 
@@ -90,4 +92,4 @@ manager:
 - Run history is stored in `data/manager/history.json`, retaining 200 runs by default. Unfinished runs become interrupted at the next startup. Corrupt history is preserved and storage errors are shown on the dashboard.
 - “Check connections” checks AWA session/page structure, Twitch extension authorization and ASF IPC status without performing tasks. Results distinguish expired sessions, missing extensions, rate limits, changed pages and connection failures, with suggested actions. Identical configurations share a 30-second result cache.
 - “Export redacted diagnostics” downloads JSON containing the version, runtime environment, latest 50 runs, last diagnostic results and the tail of today's four log scopes (up to 64 KiB each). Export does not run new probes or include full configuration or raw pages.
-- Cron preview does not save configuration. Five fields omit seconds; six include them. Both date and weekday must match when both are restricted. Check the preview for timezone and daylight-saving effects.
+- The preview and scheduler both use `node-cron`. Five fields omit seconds and six include them. Leave the timezone blank to use Manager’s scheduling timezone. Previewing leaves the configuration unchanged. Other schedules remain visible if one cannot produce a next run.

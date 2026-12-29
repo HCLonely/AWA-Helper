@@ -129,7 +129,13 @@ Outside containers, `webUI.local: true` binds only to `127.0.0.1`; set it to `fa
 
 ## Updates
 
-With `autoUpdate: true`, startup checks download and verify a release, then install it after the current process exits. Persistent mode schedules a restart. The WebUI also provides an update action. `--no-update` skips only automatic startup updates.
+Outside Docker, with `autoUpdate: true`, startup checks download and verify a release, then install it after the current process exits. Persistent mode schedules a restart. The WebUI also provides an update action. `--no-update` skips only automatic startup updates.
+
+### Manual Linux Updates
+
+For an unpacked release, run `./update.sh`. Once the download is verified, the updater checks the PID in `data/manager.lock`, the process working directory, and the executable. It sends `SIGTERM` only to the matching instance. The update stops if identity cannot be confirmed, the process remains alive after 30 seconds, or another instance takes over the lock. Start the program again after a manual update.
+
+For a registered system service, use the installer-generated `./AWA-Update.sh` to stop and restart the service during the update.
 
 ### Windows Tray Installation and Updates
 
@@ -143,7 +149,7 @@ Installation backs up replaced program files and attempts rollback on failure. I
 
 ### Docker Updates
 
-For Docker, keep `autoUpdate: false` and update by pulling the new image and recreating the container with the same mounted directories, so runtime files stay consistent with the image version.
+The official Docker image ignores `autoUpdate`. The WebUI still checks for new releases and displays instructions when one is available. Both `--update` and the Manager API decline in-place installation. Pull the new image on the host, then recreate the container with the same configuration, log, and data mounts.
 
 ## Stop the Service
 

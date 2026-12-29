@@ -16,7 +16,7 @@
         enable:
           name: 是否启用WebUI
           type: boolean
-          defaultValue: false
+          defaultValue: true
         port:
           name: WebUI端口
           type: text
@@ -43,7 +43,7 @@
       desp: 如果程序运行超过此时间后还在运行，则终止此程序。单位：秒，0为不限制。
       type: text
       inputType: number
-      defaultValue: 0
+      defaultValue: 86400
     TLSRejectUnauthorized:
       name: 是否启用TLSSocket库校验
       desp: 默认开启。如果使用代理出现网络问题，可尝试更改此项！
@@ -74,9 +74,9 @@
       name: 浏览器UA
       desp: 一般不需要修改
       type: text
-      defaultValue: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36 Edg/117.0.2045.47'
+      defaultValue: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
     autoUpdate:
-      name: 是否校验并自动安装更新
+      name: 是否校验并自动安装更新（Docker 中无效）
       type: boolean
       defaultValue: false
     manager:
@@ -105,7 +105,7 @@
             cron:
               name: DailyQuest Cron表达式
               type: text
-              defaultValue: '3 30 14,21 * * *'
+              defaultValue: ''
         achievement:
           name: Achievement调度
           type: object
@@ -201,7 +201,6 @@
         - changeBorder
         - changeAvatar
         - viewNews
-        - sharePost
     # awaDailyQuestNumber1:
     #   name: 每日任务有多个时是否只做第一个
     #   type: boolean
@@ -209,7 +208,7 @@
     joinSteamCommunityEvent:
       name: 自动加入Steam社区活动
       type: boolean
-      defaultValue: true
+      defaultValue: false
     autoSyncSteamCommunityEvent:
       name: 自动从远程获取Steam社区活动游戏信息
       desp: 启用后，游戏信息缺失或过期时尝试从所选远程来源同步；关闭后仍可在首页手动同步。
@@ -278,10 +277,7 @@
             - 在访问外星人论坛站点时使用代理
             - 在访问ASF时使用代理
             - 在推送时使用代理
-          defaultValue:
-            - github
-            - twitch
-            - awa
+          defaultValue: []
         protocol:
           name: 代理协议
           type: single-select

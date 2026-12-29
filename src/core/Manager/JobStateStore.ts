@@ -31,10 +31,10 @@ class JobStateStore {
    * @returns `JobSnapshot`，update 操作完成后的结果。
    */
   update(name: JobName, status: JobStatus, fields: Partial<JobSnapshot> = {}): JobSnapshot {
+    // 新一轮只继承作业名。停止和完成则要保留本轮的 runId、来源和开始时间。
+    const previous = status === 'running' ? undefined : this.states.get(name);
     const next = {
-      ...(this.states.get(name) || {
-        name
-      }),
+      ...previous,
       ...fields,
       name,
       status

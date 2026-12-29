@@ -59,7 +59,6 @@ try {
 - [axios](https://github.com/axios/axios)
 - [chalk](https://github.com/chalk/chalk)
 - [cheerio](https://github.com/cheeriojs/cheerio)
-- [cron-parser](https://github.com/harrisiirak/cron-parser)
 - [dayjs](https://github.com/iamkun/dayjs)
 - [express](https://github.com/expressjs/express)
 - [express-ws](https://github.com/HenningM/express-ws)

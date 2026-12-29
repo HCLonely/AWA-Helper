@@ -466,6 +466,7 @@ twitchAutoAuthorizing: Twitch extension is not authorized; automatically authori
 twitchAutoAuthorizationNoChannel: No Twitch channel extension is available for authorization. Skipping Twitch for this run; retry later or authorize manually.
 twitchAutoAuthorizationSucceeded: Twitch extension automatically authorized!
 twitchAutoAuthorizationFailed: Twitch extension authorization was not confirmed. Skipping Twitch for this run; retry later or authorize manually.
+containerUpdateInstructions: For Docker deployments, pull the new image on the host and recreate the container.
 updatePrepared: AWA-Helper %s has been downloaded and verified; it will be installed after this process exits.
 managerWeakSecretWarning: 'Warning: manager.secret is %s characters long; at least 16 characters are recommended.'
 deprecatedSteamProxyTarget: 'Warning: proxy.enable target steam is deprecated and controls no distinct request path; use awa or asf for the intended target.'
@@ -570,7 +571,10 @@ taskPartiallyCompleted: Tasks finished with some operations incomplete.
 "settings.Invalid format": "Invalid format"
 "settings.Select a supported option": "Select a supported option"
 "settings.Select supported options": "Select supported options"
-"settings.Changed in another form. Reload this page before saving, or enter the latest values.": "Changed in another form. Reload this page before saving, or enter the latest values."
+"settings.No changes to save.": "No changes to save."
+"settings.This field changed elsewhere. Reload the page or enter its latest value.": "This field changed elsewhere. Reload the page or enter its latest value."
+"settings.Missing configuration version. Reload the page.": "Missing configuration version. Reload the page."
+"settings.Configuration changed during save. Please retry.": "Configuration changed during save. Please retry."
 "settings.Expected array": "Expected array"
 "settings.Cannot extend this array item": "Cannot extend this array item"
 "settings.Array cannot be extended": "Array cannot be extended"

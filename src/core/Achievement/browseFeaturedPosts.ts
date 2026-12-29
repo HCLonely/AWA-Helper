@@ -34,7 +34,7 @@ interface PostProgress {
   notified?: boolean;
 }
 
-/** 同日重启复用列表。最后一批即使跨日也保留未浏览的帖子和推送状态。 */
+/** 页码在抓取时已前移。未读完的批次跨日继续，读完后才切换批次，末页保留推送状态。 */
 const loadProgress = (file: string, date: string): PostProgress => {
   const saved: PostProgress | undefined = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
   if (saved !== undefined) {
@@ -50,7 +50,7 @@ const loadProgress = (file: string, date: string): PostProgress => {
       (saved.notified !== undefined && typeof saved.notified !== 'boolean')) {
       throw new Error('Invalid post achievement progress');
     }
-    if (saved.nextPage === 0 || saved.date === date) {
+    if (saved.nextPage === 0 || saved.date === date || saved.viewed < saved.ids.length) {
       saved.date = date;
       saved.urls ??= {};
       return saved;

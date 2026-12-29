@@ -48,6 +48,7 @@ interface SettingsTemplate {
 type SettingsData = Record<string, unknown>;
 interface SettingsScope {
   base: SettingsData;
+  initial: SettingsData;
   fields: SettingsNode[];
 }
 interface SettingsNode {
@@ -282,10 +283,14 @@ const SettingsModel = (() => {
     });
   }
   function createScope(fields: SettingsFields, config: SettingsData): SettingsScope {
-    return {
+    const scope: SettingsScope = {
       base: structuredClone(config),
+      initial: {},
       fields: Object.entries(fields).map(([name, schema]) => createNode(name, schema, own(config, name), config))
     };
+    // 展示值包含模板默认值，必须与原文件分开，才能区分省略和主动填写。
+    scope.initial = formValues(scope);
+    return scope;
   }
   function createNode(name: string, schema: SettingsField, source?: unknown, siblings: SettingsData = {}): SettingsNode {
     const value = source === undefined ? schema.defaultValue : source;
@@ -444,14 +449,14 @@ const SettingsModel = (() => {
   }
   function serializeNode(node: SettingsNode, baseline?: unknown): unknown {
     if (node.object) {
-      return serialize(node.object, isRecord(baseline) ? baseline : node.object.base);
+      return formValues(node.object, isRecord(baseline) ? baseline : node.object.base);
     }
     if (node.schema.type === 'array') {
       return node.items.map((item) => serializeNode(item));
     }
     return scalar(node);
   }
-  function serialize(scope: SettingsScope, baseline = scope.base): SettingsData {
+  function formValues(scope: SettingsScope, baseline = scope.base): SettingsData {
     const result = {
       ...baseline
     };
@@ -472,7 +477,7 @@ const SettingsModel = (() => {
       });
       const branch = activeBranch(node);
       if (branch) {
-        Object.assign(result, serialize(branch));
+        Object.assign(result, formValues(branch));
       }
     }
     return result;
@@ -500,29 +505,74 @@ const SettingsModel = (() => {
     const b = right as SettingsData;
     return Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.hasOwn(b, key) && equalValue(a[key], b[key], seen));
   }
-  /** 过期表单不得覆盖本页面其他表单已成功保存的字段。 */
-  function assertCompatible(scope: SettingsScope, original: SettingsData, latest: SettingsData, edited: SettingsData, path = ''): void {
-    if (original === latest) {
-      return;
-    }
+  /** 仅把用户改动过的字段合入最新配置。数组和发生切换的选择器作为整体校验。 */
+  function mergeChanges(
+    scope: SettingsScope, original: SettingsData, latest: SettingsData,
+    initial: SettingsData, edited: SettingsData, path = ''
+  ): SettingsData {
+    let result = {
+      ...latest
+    };
     for (const node of scope.fields) {
-      const name = path ? `${path}.${node.name}` : node.name;
-      const before = own(original, node.name);
-      const current = own(latest, node.name);
-      const proposed = own(edited, node.name);
-      if (node.object && (current === undefined || isRecord(current)) && !(isRecord(before) && current === undefined)) {
-        assertCompatible(node.object, record(before), record(current), record(proposed), name);
+      const key = node.name;
+      const name = path ? `${path}.${key}` : key;
+      const names = node.schema.type === 'single-select' && node.schema.bindValue
+        ? [key, ...Object.values(node.schema.bindValue.body).flatMap(ownedNames)] : [key];
+      const same = (left: SettingsData, right: SettingsData): boolean => names.every((field) => equalValue(own(left, field), own(right, field)));
+      if (same(initial, edited)) {
         continue;
       }
-      // 选择器与其依赖字段视为一个整体，即使不同分支复用字段名。
-      const names = node.schema.type === 'single-select' && node.schema.bindValue
-        ? [node.name, ...Object.values(node.schema.bindValue.body).flatMap(ownedNames)] : [node.name];
-      const changed = names.some((key) => !equalValue(own(original, key), own(latest, key)));
-      const matches = names.every((key) => equalValue(own(edited, key), own(latest, key)));
-      if (changed && !matches) {
-        fail(name, SettingsI18n.t('Changed in another form. Reload this page before saving, or enter the latest values.'));
+      const before = own(original, key);
+      const current = own(latest, key);
+      const branch = activeBranch(node);
+      if (branch && equalValue(initial[key], edited[key]) && equalValue(before, current)) {
+        // 选择器没有切换时，依赖字段也按实际修改合并，避免补写其他默认参数。
+        result = mergeChanges(branch, original, result, initial, edited, name);
+        continue;
+      }
+      if (node.object && (isRecord(current) || (current === undefined && before === undefined))) {
+        result[key] = mergeChanges(node.object, record(before), record(current), record(initial[key]), record(edited[key]), name);
+        continue;
+      }
+      if (!same(original, latest) && !same(edited, latest)) {
+        fail(name, SettingsI18n.t('This field changed elsewhere. Reload the page or enter its latest value.'));
+      }
+      for (const field of names) {
+        if (Object.hasOwn(edited, field)) {
+          result[field] = edited[field];
+        } else {
+          delete result[field];
+        }
       }
     }
+    return result;
+  }
+
+  function serialize(scope: SettingsScope, latest = scope.base, edited = formValues(scope)): SettingsData {
+    const result = mergeChanges(scope, scope.base, latest, scope.initial, edited);
+    // 首次启用功能时，连同该功能依赖的表单默认参数一起保存。已有值优先。
+    const fill = (target: SettingsData, source: SettingsData, keys: string[]): void => {
+      for (const key of keys) {
+        if (!Object.hasOwn(target, key) && Object.hasOwn(source, key)) {
+          target[key] = source[key];
+        }
+      }
+    };
+    for (const [name, keys] of [['proxy', ['protocol', 'host', 'port']], ['pusher', ['platform']]] as const) {
+      const enabled = record(edited[name]).enable;
+      if ((enabled === true || (Array.isArray(enabled) && enabled.length)) && !equalValue(record(scope.initial[name]).enable, enabled)) {
+        fill(record(result[name]), record(edited[name]), [...keys]);
+      }
+    }
+    const achievement = (config: SettingsData): SettingsData => record(record(config.manager).achievement);
+    if (achievement(edited).enable === true && !achievement(scope.initial).enable) {
+      fill(achievement(result), achievement(edited), ['cron']);
+    }
+    const usesSteam = (config: SettingsData): boolean => Array.isArray(config.awaQuests) && config.awaQuests.includes('steamQuest');
+    if (usesSteam(edited) && !usesSteam(scope.initial)) {
+      fill(result, edited, ['steamUse', 'asfProtocol', 'asfHost', 'asfPort']);
+    }
+    return result;
   }
   function addItem(node: SettingsNode, after?: SettingsNode): SettingsNode {
     if (node.schema.type !== 'array') {
@@ -556,7 +606,8 @@ const SettingsModel = (() => {
     scalar,
     validate,
     serialize,
-    assertCompatible,
+    formValues,
+    equalValue,
     addItem,
     removeItem
   };

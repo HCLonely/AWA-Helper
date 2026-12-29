@@ -2,13 +2,16 @@ name: Release
 on:
   workflow_dispatch:
 env:
-  node_version: 22.23.2
+  NODE_VERSION: 22.23.2
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
 jobs:
-  release:
+  build-windows:
     outputs:
       release_version: ${{ steps.package_version.outputs.version }}
-    permissions:
-      contents: write
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -16,7 +19,7 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.node_version }}
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Read package version
         id: package_version
@@ -37,6 +40,10 @@ jobs:
           if (-not (Test-Path -LiteralPath 'output/AWA-Manager.exe')) {
             throw 'output/AWA-Manager.exe was not built'
           }
+          $actual = & .\output\AWA-Helper.exe --version
+          if ($LASTEXITCODE -ne 0 -or $actual -ne "v${{ steps.package_version.outputs.version }}") {
+            throw 'Windows Helper did not report the expected version'
+          }
           $archiveEntries = tar -tf AWA-Helper-Win.tar.gz
           if ($archiveEntries -notcontains './output/AWA-Manager.exe') {
             throw 'AWA-Manager.exe is missing from AWA-Helper-Win.tar.gz'
@@ -45,27 +52,24 @@ jobs:
             throw 'installation.json is missing from the Windows package'
           }
       - run: node scripts/md5.js
-      - name: Release
-        uses: softprops/action-gh-release@v3
+      - name: Stage Windows assets
+        shell: pwsh
+        run: |
+          $files = @(
+            'AWA-Helper-Win.tar.gz', 'AWA-Helper-Win.tar.gz.sha256',
+            'output/AWA-Manager.exe', 'output/index.js', 'output/sha256.txt',
+            'install.ps1', 'install.cmd'
+          )
+          New-Item -ItemType Directory -Path release-assets | Out-Null
+          Copy-Item -LiteralPath $files -Destination release-assets -ErrorAction Stop
+      - uses: actions/upload-artifact@v7
         with:
-          prerelease: false
-          tag_name: v${{ steps.package_version.outputs.version }}
-          target_commitish: ${{ github.sha }}
-          name: ${{ steps.package_version.outputs.version }}
-          body_path: CHANGELOG.txt
-          files: |
-            AWA-Helper-Win.tar.gz
-            AWA-Helper-Win.tar.gz.sha256
-            output/AWA-Manager.exe
-            output/index.js
-            output/sha256.txt
-            install.ps1
-            install.cmd
-          token: ${{ github.TOKEN }}
-  release-linux:
-    needs: release
-    permissions:
-      contents: write
+          name: release-windows
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  build-linux:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -73,77 +77,104 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.node_version }}
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - name: Install UPX
-        uses: crazy-max/ghaction-upx@v3
-        with:
-          install-only: true
       - run: npm ci
       - run: npm run build:pre
       - name: Prepare Linux launch scripts
         run: |
           node scripts/pre-linux.js
-          chmod +x output/AWA-Manager.sh output/AWA-DailyQuest.sh output/update.sh
-      - name: build-x64
+          shellcheck output/AWA-Manager.sh output/AWA-DailyQuest.sh output/update.sh
+      - name: Install ARM emulators and runtime libraries
         run: |
-          node --experimental-sea-config AWA-Helper-config.json
-          curl --fail --location --retry 3 https://nodejs.org/dist/v${{ env.node_version }}/node-v${{ env.node_version }}-linux-x64.tar.xz -o node-linux-x64.tar.xz
-          tar -xvf node-linux-x64.tar.xz node-v${{ env.node_version }}-linux-x64/bin/node
-          cp node-v${{ env.node_version }}-linux-x64/bin/node output/AWA-Helper
-          npx postject output/AWA-Helper NODE_SEA_BLOB AWA-Helper.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
-          # upx --brute ./output/AWA-Helper
-          tar --exclude index.js --exclude '*.bat' -zcvf AWA-Helper-Linux-x64.tar.gz ./output
-          rm -rf output/AWA-Helper
-      - name: build-armv7
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user \
+            libc6-armhf-cross libstdc++6-armhf-cross libatomic1-armhf-cross \
+            libc6-arm64-cross libstdc++6-arm64-cross libatomic1-arm64-cross
+      - name: Build and start each Linux executable
+        shell: bash
         run: |
-          curl --fail --location --retry 3 https://nodejs.org/dist/v${{ env.node_version }}/node-v${{ env.node_version }}-linux-armv7l.tar.xz -o node-linux-armv7l.tar.xz
-          tar -xvf node-linux-armv7l.tar.xz node-v${{ env.node_version }}-linux-armv7l/bin/node
-          cp node-v${{ env.node_version }}-linux-armv7l/bin/node output/AWA-Helper
-          npx postject output/AWA-Helper NODE_SEA_BLOB AWA-Helper.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
-          # upx --brute ./output/AWA-Helper
-          tar --exclude index.js --exclude '*.bat' -zcvf AWA-Helper-Linux-armv7.tar.gz ./output
-          rm -rf output/AWA-Helper
-      - name: build-armv8
-        run: |
-          curl --fail --location --retry 3 https://nodejs.org/dist/v${{ env.node_version }}/node-v${{ env.node_version }}-linux-arm64.tar.xz -o node-linux-arm64.tar.xz
-          tar -xvf node-linux-arm64.tar.xz node-v${{ env.node_version }}-linux-arm64/bin/node
-          cp node-v${{ env.node_version }}-linux-arm64/bin/node output/AWA-Helper
-          npx postject output/AWA-Helper NODE_SEA_BLOB AWA-Helper.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
-          # upx --brute ./output/AWA-Helper
-          tar --exclude index.js --exclude '*.bat' -zcvf AWA-Helper-Linux-armv8.tar.gz ./output
-          rm -rf output/AWA-Helper
+          set -euo pipefail
+          expected="v$(node -p 'require("./package.json").version')"
+          base="https://nodejs.org/dist/v$NODE_VERSION"
+          curl --fail --location --retry 3 "$base/SHASUMS256.txt" -o SHASUMS256.txt
+          for arch in x64 armv7l arm64; do
+            case "$arch" in
+              x64)    suffix=x64;   runner=() ;;
+              armv7l) suffix=armv7; runner=(qemu-arm -L /usr/arm-linux-gnueabihf) ;;
+              arm64)  suffix=armv8; runner=(qemu-aarch64 -L /usr/aarch64-linux-gnu) ;;
+            esac
+            runtime="node-v$NODE_VERSION-linux-$arch"
+            curl --fail --location --retry 3 "$base/$runtime.tar.xz" -o "$runtime.tar.xz"
+            grep -F "  $runtime.tar.xz" SHASUMS256.txt | sha256sum --check -
+            tar -xf "$runtime.tar.xz" "$runtime/bin/node"
+            # Generate the SEA blob with the target Node executable, including 32-bit ARM.
+            "${runner[@]}" "$runtime/bin/node" --experimental-sea-config AWA-Helper-config.json
+            cp "$runtime/bin/node" output/AWA-Helper
+            npx postject output/AWA-Helper NODE_SEA_BLOB AWA-Helper.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+            actual=$("${runner[@]}" ./output/AWA-Helper --version)
+            if [[ "$actual" != "$expected" ]]; then
+              echo "Unexpected version for $arch: $actual" >&2
+              exit 1
+            fi
+            tar --exclude index.js --exclude '*.bat' -zcf "AWA-Helper-Linux-$suffix.tar.gz" ./output
+          done
       - name: Verify Linux launch scripts in archives
         run: |
           for archive in AWA-Helper-Linux-{x64,armv7,armv8}.tar.gz; do
             sha256sum "$archive" > "$archive.sha256"
             entries=$(tar -tzf "$archive")
-            for script in AWA-Manager.sh AWA-DailyQuest.sh update.sh install.sh; do
+            for script in AWA-Helper AWA-Manager.sh AWA-DailyQuest.sh update.sh install.sh; do
               if ! grep -Fxq "./output/$script" <<< "$entries"; then
                 echo "Missing $script in $archive" >&2
                 exit 1
               fi
             done
           done
-      - name: Release
-        uses: softprops/action-gh-release@v3
+      - uses: actions/upload-artifact@v7
         with:
-          prerelease: false
-          tag_name: v${{ needs.release.outputs.release_version }}
-          target_commitish: ${{ github.sha }}
-          name: ${{ needs.release.outputs.release_version }}
-          body_path: CHANGELOG.txt
-          files: |
-            AWA-Helper-Linux-x64.tar.gz
-            AWA-Helper-Linux-armv7.tar.gz
-            AWA-Helper-Linux-armv8.tar.gz
+          name: release-linux
+          path: |
+            AWA-Helper-Linux-*.tar.gz
             AWA-Helper-Linux-*.tar.gz.sha256
             install.sh
-          token: ${{ github.TOKEN }}
-  release-docker:
-    needs: [release, release-linux]
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  publish:
+    needs: [build-windows, build-linux]
     permissions:
-      contents: read
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify all packages and publish one release
+        working-directory: release-assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-windows.outputs.release_version }}
+        run: |
+          set -euo pipefail
+          assets=(AWA-Manager.exe index.js sha256.txt install.ps1 install.cmd install.sh)
+          for archive in AWA-Helper-{Win,Linux-x64,Linux-armv7,Linux-armv8}.tar.gz; do
+            assets+=("$archive" "$archive.sha256")
+            sha256sum --check "$archive.sha256"
+          done
+          printf '%s  index.js\n' "$(<sha256.txt)" | sha256sum --check -
+          for asset in "${assets[@]}"; do
+            test -s "$asset" || { echo "Missing or empty asset: $asset" >&2; exit 1; }
+          done
+          # gh uploads all supplied assets to a draft before publishing it.
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "$VERSION" \
+            --notes-file ../CHANGELOG.txt "${assets[@]}"
+  release-docker:
+    needs: publish
     uses: ./.github/workflows/Docker.yml
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}

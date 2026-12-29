@@ -124,7 +124,7 @@ export const pushQuestInfoFormat = (quest?: PushQuestInfo): string => {
   if (quest.battlePass) {
     const statusOnly = quest.battlePass.status === 'not-joined' || quest.battlePass.status === 'not-started' || quest.battlePass.status === 'ended';
     const statusIcon = quest.battlePass.status === 'completed' ? '✔️' : '⚠️';
-    if (statusOnly) {
+    if (statusOnly && !quest.battlePass.claimed.length) {
       battlePassRows.push(`${statusIcon}${__('battlePass')}: ${__(`battlePassStatus_${quest.battlePass.status}`)}`);
     } else if (quest.battlePass.claimed.length > 0) {
       const rewardNames = quest.battlePass.claimed.map((reward) => reward.name)

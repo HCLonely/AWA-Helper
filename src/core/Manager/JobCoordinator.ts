@@ -121,9 +121,7 @@ class JobCoordinator {
     this.states.update(name, 'running', {
       runId,
       source,
-      startedAt,
-      finishedAt: undefined,
-      message: undefined
+      startedAt
     });
     return completion;
   }

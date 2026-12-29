@@ -34,7 +34,7 @@ import { getManagerListenHost } from './network';
 import { getLogFilePath, isLogScope, Logger } from '../tools/logging';
 import { MAX_WS_CLIENTS, sendWebUiMessage, subscribeWebUiScope } from '../tools/logging/WebSocketLimits';
 import { time } from '../tools/common';
-import { getReleaseCheck, scheduleUpdate, UpdateInstallerError } from '../tools/update';
+import { getReleaseCheck, isContainerRuntime, scheduleUpdate, UpdateInstallerError } from '../tools/update';
 // @ts-ignore 由构建流程以内联文本形式提供。
 import managerHtml from '../webUI/dist/index.html';
 // @ts-ignore 由构建流程以内联文本形式提供。
@@ -230,7 +230,7 @@ class UnifiedServer {
       } catch (error) {
         const known = error instanceof UpdateInstallerError;
         let status = 500;
-        if (known && ['UP_TO_DATE', 'ALREADY_SCHEDULED'].includes(error.code)) {
+        if (known && ['UP_TO_DATE', 'ALREADY_SCHEDULED', 'CONTAINER_UPDATE_DISABLED'].includes(error.code)) {
           status = 409;
         } else if (known && error.code === 'UNSUPPORTED_PLATFORM') {
           status = 422;
@@ -272,7 +272,8 @@ class UnifiedServer {
           currentVersion: release.currentVersion,
           latestVersion: release.version,
           releaseUrl: release.releaseUrl,
-          updateAvailable: release.updateAvailable
+          updateAvailable: release.updateAvailable,
+          updateMode: isContainerRuntime() ? 'container' : 'in-place'
         });
       } catch (error) {
         new Logger(`${time()}Failed to check the latest version: ${error instanceof Error ? error.message : String(error)}`);
@@ -301,6 +302,7 @@ class UnifiedServer {
         return;
       }
       return res.json({
+        timezone: this.loaded.manager.timezone,
         schedules: this.scheduler?.list() || []
       });
     });
@@ -309,11 +311,13 @@ class UnifiedServer {
         return;
       }
       try {
-        if (typeof req.body?.cron !== 'string' || typeof req.body?.timezone !== 'string') {
+        if (typeof req.body?.cron !== 'string' || req.body.cron.length > 200 || typeof req.body?.timezone !== 'string') {
           throw new Error('Cron and timezone are required');
         }
+        const timezone = req.body.timezone || this.loaded.manager.timezone;
         return res.json({
-          nextRuns: Scheduler.preview(req.body.cron, req.body.timezone)
+          timezone,
+          nextRuns: Scheduler.preview(req.body.cron, timezone)
         });
       } catch (_error) {
         return res.status(400).json({
@@ -573,7 +577,16 @@ class UnifiedServer {
       }
     });
 
-    app.get('/api/config', (req, res) => authenticate(req, res) && res.type('text/yaml').send(fs.readFileSync(configPath, 'utf8')));
+    // 版本取自实际文件内容，首页、后台任务和手工改动也会使旧版本失效。
+    const configRevision = (source: string): string => `"${crypto.createHash('sha256').update(source).digest('hex')}"`;
+    app.get('/api/config', (req, res) => {
+      if (!authenticate(req, res)) {
+        return;
+      }
+      const source = fs.readFileSync(configPath, 'utf8');
+      res.set('Cache-Control', 'no-store');
+      res.set('ETag', configRevision(source)).type('text/yaml').send(source);
+    });
     app.put('/api/config', (req, res) => {
       if (!authenticate(req, res)) {
         return;
@@ -585,6 +598,17 @@ class UnifiedServer {
         });
       }
       try {
+        const expected = req.get('If-Match');
+        if (!expected) {
+          return res.status(428).json({
+            error: 'Missing configuration version. Reload the page.'
+          });
+        }
+        if (expected !== configRevision(fs.readFileSync(configPath, 'utf8'))) {
+          return res.status(412).json({
+            error: 'Configuration changed during save. Please retry.'
+          });
+        }
         validateYaml(source);
         const parsed = deepMerge(defaultConfig, parseYaml(source));
         const errors = validateHelperConfig(parsed);
@@ -786,7 +810,7 @@ class UnifiedServer {
 
     this.server = server;
     const port = raw.webUI?.port || 2345;
-    const host = getManagerListenHost(raw.webUI?.local, process.env.AWA_HELPER_CONTAINER === 'true');
+    const host = getManagerListenHost(raw.webUI?.local, isContainerRuntime());
     await new Promise<void>((resolve, reject) => {
       server.once('listening', resolve);
       server.once('error', reject);
