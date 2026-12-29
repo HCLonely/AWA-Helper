@@ -1,6 +1,6 @@
 /**
  * @file src/core/Achievement/AchievementService.ts
- * @description 编排头像、边框、新闻、视频和 Twitch 时长等成就任务，并持久化成就操作历史。
+ * @description 编排头像、边框、新闻、视频、Game-Vault 和 Twitch 等成就任务，并持久化成就操作历史。
  */
 import { trackRunStep } from '../Manager/RunHistory';
 import type { TaskOutcome } from '../TaskOutcome';
@@ -19,6 +19,7 @@ import { dirname } from 'path';
 import { atomicWriteFileSync } from '../../tools/config/YamlConfig';
 import { readNewsArticles } from './readNewsArticles';
 import { watchVideos } from './watchVideos';
+import { enterGameVault } from './enterGameVault';
 import { achievementCatalog, achievementTabs, defaultAchievementTargets, type AchievementTarget } from './catalog';
 
 type AchievementName = typeof achievementCatalog[AchievementTarget];
@@ -31,6 +32,7 @@ export class AchievementService {
   availableAchievements: AchievementName[];
   Achievements!: Array<Achievement>;
   private visibleTabs?: ReadonlySet<string>;
+  private readonly disableTarget: (key: AchievementTarget) => void;
   achievement2action: Record<AchievementName, (signal?: AbortSignal) => Promise<TaskOutcome>> = {
     [achievementCatalog.border25]: (signal) => this.border25(signal),
     [achievementCatalog.borderWeekly]: (signal) => this.onceADayForAWeek('border', signal),
@@ -40,7 +42,8 @@ export class AchievementService {
     [achievementCatalog.twitchHive]: () => this.addWatchTwitch('hive'),
     [achievementCatalog.twitchNexus]: () => this.addWatchTwitch('nexus'),
     [achievementCatalog.readNews]: (signal) => readNewsArticles(this.awa, dirname(this.actionHistoryPath), signal),
-    [achievementCatalog.watchVideos]: (signal) => watchVideos(this.awa, dirname(this.actionHistoryPath), signal)
+    [achievementCatalog.watchVideos]: (signal) => watchVideos(this.awa, dirname(this.actionHistoryPath), signal),
+    [achievementCatalog.enterGameVault]: (signal) => enterGameVault(this.awa, dirname(this.actionHistoryPath), () => this.disableTarget('enterGameVault'), signal)
   };
   incompletedAchievements: AchievementName[] = [];
   userAvatarInfo: userAvatarInfo | null = null;
@@ -58,9 +61,10 @@ export class AchievementService {
    * @param options - 当前会话与启用的成就。省略 targets 时只执行边框和头像的每周、每月成就。
    */
   constructor({
-    awaCookie, proxy, awaHost, twitchCookie, userAgent, logRequests, targets = defaultAchievementTargets
+    awaCookie, proxy, awaHost, twitchCookie, userAgent, logRequests, targets = defaultAchievementTargets, onDisableTarget
   }: {
     targets?: readonly AchievementTarget[];
+    onDisableTarget?: (key: AchievementTarget) => void;
     awaCookie: string;
     proxy?: proxy;
     awaHost: string;
@@ -72,6 +76,10 @@ export class AchievementService {
     // 按操作定义顺序匹配，确保每日更换任务先于每月任务判断，关闭的成就不参与互斥。
     const selected = new Set(targets.map((key) => achievementCatalog[key]));
     this.availableAchievements = (Object.keys(this.achievement2action) as AchievementName[]).filter((name) => selected.has(name));
+    this.disableTarget = (key) => {
+      onDisableTarget?.(key);
+      this.availableAchievements = this.availableAchievements.filter((name) => name !== achievementCatalog[key]);
+    };
     this.awa = new AWAApiClient({
       cookie: awaCookie,
       proxy,
@@ -201,23 +209,23 @@ export class AchievementService {
     this.userAvatarInfo = null;
     this.matchAchievements();
     new Logger(`${time()}${__('doneMatch', chalk.yellow('Achievements'))}`);
-    const postTasks: AchievementName[] = [];
+    const parallelTasks: AchievementName[] = [];
     for (const name of this.incompletedAchievements) {
       if (signal?.aborted) {
         return {
           status: 'cancelled'
         };
       }
-      if (name === achievementCatalog.readNews || name === achievementCatalog.watchVideos) {
-        postTasks.push(name);
+      if (name === achievementCatalog.readNews || name === achievementCatalog.watchVideos || name === achievementCatalog.enterGameVault) {
+        parallelTasks.push(name);
       } else {
         await runAction(name);
       }
     }
-    // 新闻与视频使用各自的浏览间隔和进度，均可与 Twitch 跟踪并行。
+    // 需要长时间等待的成就各自计时，均可与 Twitch 跟踪并行。
     await Promise.all([
       this.watchTwitchStatus.type.size > 0 && this.watchTwitch(signal),
-      ...postTasks.map(runAction)
+      ...parallelTasks.map(runAction)
     ]);
     if (signal?.aborted) {
       return {

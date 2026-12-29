@@ -8,7 +8,8 @@ export const achievementCatalog = {
   twitchNexus: 'Watch 1000 Hours of Twitch.tv on Nexus channels',
   border25: 'Use 25 different borders',
   readNews: 'Read 1000 News Articles',
-  watchVideos: 'Watch 1000 Videos'
+  watchVideos: 'Watch 1000 Videos',
+  enterGameVault: 'Enter Game-Vault 24 times'
 } as const;
 
 export type AchievementTarget = keyof typeof achievementCatalog;
@@ -21,6 +22,7 @@ export const achievementTabs: Record<typeof achievementCatalog[AchievementTarget
   [achievementCatalog.border25]: 'Avatar',
   [achievementCatalog.readNews]: 'AWA Perks',
   [achievementCatalog.watchVideos]: 'AWA Perks',
+  [achievementCatalog.enterGameVault]: 'AWA Perks',
   [achievementCatalog.twitchHive]: 'Connections',
   [achievementCatalog.twitchNexus]: 'Connections'
 };

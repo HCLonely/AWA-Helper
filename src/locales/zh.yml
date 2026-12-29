@@ -367,6 +367,7 @@ achievementTarget_twitchHive: 观看 Hive 频道的 Twitch 直播 1000 小时
 achievementTarget_twitchNexus: 观看 Nexus 频道的 Twitch 直播 1000 小时
 achievementTarget_readNews: 阅读 1000 篇新闻
 achievementTarget_watchVideos: 观看 1000 个视频
+achievementTarget_enterGameVault: 进入 Game-Vault 24 次
 startAWAAchievement: 启动AWA-Achievement
 viewLogs: 查看日志
 stopAWAAchievement: 终止AWA-Achievement
@@ -446,6 +447,8 @@ achievementNewsExhausted: '新闻已浏览至第 1 页，成就「%s」仍未完
 achievementVideoPage: '[Achievement] 已获取视频第 %s 页，今日共选中 %s 个视频'
 achievementVideoViewed: '[Achievement] 已浏览视频 %s，今日进度 %s/%s'
 achievementVideoExhausted: '视频已浏览至第 1 页，成就「%s」仍未完成。已停止自动浏览，请查看成就进度。'
+achievementGameVaultVisit: '[Achievement] 已访问 Game-Vault 并发送心跳，今日进度 %s/%s'
+achievementGameVaultDisabled: '已有 4 天完成了每日 30 次 Game-Vault 访问，成就「%s」仍未完成。已自动关闭此项。在 WebUI 首页重新开启后，将从零开始计数。'
 achievementTwitchSkippedNoCookie: '[Achievement] 未配置 Twitch Cookie，跳过 Twitch 跟踪'
 achievementTwitchSkippedNoMatch: '[Achievement] 没有匹配的未完成成就，跳过 Twitch 跟踪'
 achievementTwitchSkippedCancelled: '[Achievement] 任务已取消，跳过 Twitch 跟踪'

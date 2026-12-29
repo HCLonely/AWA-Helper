@@ -72,10 +72,12 @@ manager:
 
 - `secret` 是 Manager API 密钥；留空时首次启动会自动生成。少于 16 个字符时程序会记录安全警告，但不会拒绝启动。
 - `dailyQuest.cron` 支持五段（分、时、日、月、周）或六段（开头增加秒）的 Cron 表达式；空字符串关闭 DailyQuest 定时计划（需同时移除旧 `managerServer` 中的 `cron` / `corn`，避免回退到旧计划）。使用 `manager.timezone` 指定的 IANA 时区；留空或省略时使用系统时区。
-- `achievement.enable` 控制定时成就任务。`achievement.targets` 指定手动和定时运行时自动完成的成就，可在 [WebUI 首页](/guide/webui#选择自动完成的成就) 修改。省略时使用示例中的四项，设为 `[]` 时全部关闭。其他可选项为 `border25`、`twitchHive`、`twitchNexus`、`readNews` 和 `watchVideos`。
+- `achievement.enable` 控制定时成就任务。`achievement.targets` 指定手动和定时运行时自动完成的成就，可在 [WebUI 首页](/guide/webui#选择自动完成的成就) 修改。省略时使用示例中的四项，设为 `[]` 时全部关闭。其他可选项为 `border25`、`twitchHive`、`twitchNexus`、`readNews`、`watchVideos` 和 `enterGameVault`。
   - `readNews` 对应 `Read 1000 News Articles`，`watchVideos` 对应 `Watch 1000 Videos`。两项都从第 35 页倒序浏览，首日浏览第 35、34 页，次日浏览第 33、32 页，依此类推。
   - 新闻和视频可以同时运行，按账号分别保存进度。同日重启会接着上次的进度继续。按系统本地日期计算，每项每天最多浏览两页、30 个帖子，每两个帖子间随机等待 1～3 分钟。建议每天调度一次，预留约 90 分钟。
   - 每项浏览完第 1 页后都会停止并复查对应成就。若仍未完成，程序会记录提示，并在启用 `pusher.enable` 时推送一次。推送失败会在下次运行成就任务时重试。
+  - `enterGameVault` 对应 `Enter Game-Vault 24 times`。每天最多访问 [Game-Vault](https://na.alienwarearena.com/marketplace/game-vault) 30 次，每次打开页面后以该页链接为目标发送心跳，两次访问之间随机等待 1～3 分钟。进度按账号保存，同日重启可继续。
+  - 当天完成 30 次访问和心跳才计入天数。累计满 4 天（无需连续）后，程序会复查成就。若仍未完成，程序会自动关闭 `enterGameVault`，并在启用 `pusher.enable` 时推送提醒。手动重新开启后，下次运行会重置当前账号的本地访问次数、累计天数和等待时间，当天即可开始新一轮。
 - `artifacts` 可配置多组遗物 ID 与切换时间；每组 `ids` 必须恰好包含三个互不相同的正整数。两次更换应至少间隔 24 小时。
 
 示例 `3 30 14,21 * * *` 表示每天 `14:30:03` 和 `21:30:03` 执行；`0 14 * * *` 表示每天 `14:00:00`。计划触发会先停止同名任务再启动新任务，请根据实际运行时长设置间隔和 `timeout`，避免任务未完成就被下一次计划重启。

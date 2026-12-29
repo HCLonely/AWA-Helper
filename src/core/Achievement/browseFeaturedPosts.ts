@@ -4,12 +4,11 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { setTimeout as delay } from 'timers/promises';
 import dayjs from 'dayjs';
 import type { AWAApiClient } from '../../client/AWA/AWAApiClient';
 import { isFeaturedPostPath, type FeaturedType } from '../../client/AWA/APIs/content/getFeaturedPosts';
 import { Logger, push, random, safeErrorMessage, sleep, time } from '../../tools';
-import { atomicWriteFileSync } from '../../tools/config/YamlConfig';
+import { saveProgress } from './saveProgress';
 import type { TaskOutcome } from '../TaskOutcome';
 
 interface FeaturedTask {
@@ -66,25 +65,6 @@ const loadProgress = (file: string, date: string): PostProgress => {
     viewed: 0,
     nextViewAt: saved?.nextViewAt ?? 0
   };
-};
-
-/** Windows 可能短暂占用目标文件。只重试写入，避免再次提交浏览记录。 */
-const saveProgress = async (file: string, progress: PostProgress): Promise<void> => {
-  const data = JSON.stringify(progress);
-  for (let attempt = 0; ; attempt++) {
-    try {
-      atomicWriteFileSync(file, data);
-      return;
-    } catch (error) {
-      const {
-        code
-      } = error as NodeJS.ErrnoException;
-      if (attempt >= 3 || (code !== 'EPERM' && code !== 'EBUSY')) {
-        throw error;
-      }
-      await delay(50 * (attempt + 1));
-    }
-  }
 };
 
 /** 仅在最后一个帖子确认浏览成功后复查成就。查询失败或找不到成就时不误报未完成。 */

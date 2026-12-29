@@ -265,7 +265,7 @@
       clear.disabled = !targets.length;
       defaults.disabled = targets.length === initial.length && initial.every((key) => targets.includes(key));
     }
-    async function save(targets: string[]): Promise<void> {
+    async function save(targets: string[], changedTarget?: string): Promise<void> {
       savingAchievements = true;
       fields.disabled = true;
       updateAchievementControls(achievementStatus);
@@ -273,11 +273,13 @@
       feedback.classList.remove('error');
       feedback.textContent = __('achievementSaving');
       try {
-        await axios.put(url, {
-          targets
+        const response = await axios.put<{ targets: string[] }>(url, {
+          targets,
+          changedTarget
         }, options);
-        saved = targets;
-        feedback.textContent = __(targets.length ? 'achievementSaved' : 'achievementNoneEnabled');
+        saved = response.data.targets;
+        display(saved);
+        feedback.textContent = __(saved.length ? 'achievementSaved' : 'achievementNoneEnabled');
       } catch {
         display(saved);
         feedback.classList.add('error');
@@ -328,9 +330,33 @@
         retry.hidden = false;
       }
     }
-    list.addEventListener('change', () => {
+    // 仅在可能发生自动关闭时同步后台变化。忽略在用户保存之前发出的旧请求。
+    async function syncTargets(): Promise<void> {
+      if (document.hidden || savingAchievements || !saved.includes('enterGameVault')) {
+        return;
+      }
+      const previous = saved;
+      try {
+        const response = await axios.get<{ targets: string[] }>(url, options);
+        if (previous === saved && !savingAchievements) {
+          saved = response.data.targets;
+          display(saved);
+          if (!saved.includes('enterGameVault')) {
+            feedback.textContent = saved.length ? '' : __('achievementNoneEnabled');
+          }
+        }
+      } catch {
+        // 网络恢复后再同步，保留当前可用的开关。
+      }
+    }
+    document.addEventListener('visibilitychange', syncTargets);
+    window.setInterval(syncTargets, 60000);
+    list.addEventListener('change', (event) => {
+      if (!(event.target instanceof HTMLInputElement)) {
+        return;
+      }
       const selected = Array.from(switches.keys()).filter((key) => switches.get(key)?.checked);
-      void save(selected);
+      void save(selected, event.target.value);
     });
     defaults.addEventListener('click', () => void save(initial));
     clear.addEventListener('click', () => void save([]));

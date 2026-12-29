@@ -10,9 +10,11 @@ The home page can start or stop Helper (DailyQuest) and Achievement, show status
 
 ## Choose automatic achievements
 
-Use the switches under **AWA-Achievement Control** on the home page. By default, only the four achievements for changing your border and avatar daily for a week or monthly for a year are on. You can also enable using 25 different borders, either Twitch viewing achievement, reading 1,000 news articles, and watching 1,000 videos.
+Use the switches under **AWA-Achievement Control** on the home page. By default, only the four achievements for changing your border and avatar daily for a week or monthly for a year are on. You can also enable using 25 different borders, either Twitch viewing achievement, reading 1,000 news articles, watching 1,000 videos, and entering Game-Vault 24 times.
 
 Changes save automatically and take effect on the next manual or scheduled achievement run. **Turn all off** skips the entire achievement job. **Restore defaults** selects the original four. These switches leave the schedule and daily quests unchanged.
+
+If you still haven't earned the Game-Vault achievement after 30 visits a day on four separate days, the program turns off that switch and sends an alert if notifications are enabled. The days do not have to be consecutive. Turning the switch back on resets the local visit and day counts, so you can start again the same day.
 
 The home page counts enabled achievements. Each run skips earned achievements. If AWA omits a whole category such as AWA Perks, the job still tries the enabled achievements in that category and logs the reason. If a visible category lacks an individual achievement, the job skips it. Weekly changes take priority over monthly changes for the same border or avatar.
 

@@ -23,6 +23,7 @@ import type { Server } from 'http';
 import { parse as parseYaml } from 'yaml';
 import { atomicWriteFileSync, updateYamlFieldsSync, validateYaml } from '../tools/config/YamlConfig';
 import { defaultConfig } from '../tools/config/ConfigLoader';
+import { requestGameVaultReset, setAchievementTarget } from '../tools/config/AchievementTargets';
 import { getRunConfiguration } from '../tools/config/RunConfiguration';
 import { deepMerge, validateHelperConfig } from '../tools/config/ConfigSchema';
 import type { LoadedConfig } from '../tools/config/types';
@@ -447,13 +448,21 @@ class UnifiedServer {
         return;
       }
       const targets = req.body?.targets;
-      if (!isAchievementSelection(targets)) {
+      const changedTarget = req.body?.changedTarget;
+      if (!isAchievementSelection(targets) || (changedTarget !== undefined && !isAchievementSelection([changedTarget]))) {
         return res.status(422).json({
           error: 'achievementInvalidSelection'
         });
       }
       try {
+        // 单项切换只合并本次操作，避免旧页面重新勾选已被任务自动关闭的成就。
+        if (changedTarget !== undefined) {
+          return res.json({
+            targets: setAchievementTarget(configPath, changedTarget, targets.includes(changedTarget))
+          });
+        }
         // 作业每次启动时重新读取配置。仅修改选择，不重新注册定时任务。
+        requestGameVaultReset(configPath, targets);
         updateYamlFieldsSync(configPath, {
           'manager.achievement.targets': targets
         });
@@ -584,6 +593,7 @@ class UnifiedServer {
             errors
           });
         }
+        requestGameVaultReset(configPath, parsed.manager?.achievement?.targets);
         atomicWriteFileSync(configPath, source);
         const {
           restartRequired

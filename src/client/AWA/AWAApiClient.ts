@@ -77,7 +77,7 @@ export class AWAApiClient {
        * @param link - 需要访问或提交的目标页面链接，类型为 `string | undefined`。
        * @returns 包含 `tracked` 或 `rejected` 状态的结构化结果。
        */
-      sendTimeOnSite: (link?: string) => sendTimeOnSiteTrack(this.context, link),
+      sendTimeOnSite: (link?: string, requireSuccess?: boolean) => sendTimeOnSiteTrack(this.context, link, requireSuccess),
       /**
        * 完成入门清单项目。
        * @param link - 需要访问或提交的目标页面链接，类型为 `string`。

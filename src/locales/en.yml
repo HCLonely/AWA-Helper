@@ -429,6 +429,8 @@ achievementNewsExhausted: 'All news through page 1 has been read, but “%s” i
 achievementVideoPage: '[Achievement] Loaded video page %s, selected %s videos so far today'
 achievementVideoViewed: '[Achievement] Viewed video post %s, daily progress %s/%s'
 achievementVideoExhausted: 'All video posts through page 1 have been viewed, but “%s” is still incomplete. Automatic viewing has stopped. Please check your achievement progress.'
+achievementGameVaultVisit: '[Achievement] Visited Game-Vault and sent a heartbeat, daily progress %s/%s'
+achievementGameVaultDisabled: '“%s” is still incomplete after 4 days of 30 visits each. This achievement was turned off automatically. Turning it back on from the WebUI home page resets its progress.'
 achievementTwitchSkippedNoCookie: '[Achievement] Twitch tracking skipped: Twitch cookie is not configured'
 achievementTwitchSkippedNoMatch: '[Achievement] Twitch tracking skipped: no matching incomplete achievement'
 achievementTwitchSkippedCancelled: '[Achievement] Twitch tracking skipped: job was cancelled'

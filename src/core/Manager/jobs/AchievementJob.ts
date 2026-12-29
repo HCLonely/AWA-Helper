@@ -6,6 +6,7 @@ import type { TaskOutcome } from '../../TaskOutcome';
 import { withRunConfiguration, getRunConfiguration as loadConfig, createSessionCommit as createCookieCommit } from '../../../tools/config/RunConfiguration';
 import { runWithRequestSignal } from '../../../tools/http/RequestContext';
 import { AchievementService } from '../../Achievement/AchievementService';
+import { setAchievementTarget } from '../../../tools/config/AchievementTargets';
 import type { Job } from '../Job';
 
 class AchievementJob implements Job {
@@ -52,6 +53,7 @@ class AchievementJob implements Job {
     const commitCookie = createCookieCommit(this.configPath, appConfig.awaCookie);
     this.service = new AchievementService({
       targets,
+      onDisableTarget: (key) => setAchievementTarget(this.configPath, key, false),
       awaCookie: appConfig.awaCookie,
       awaHost: appConfig.awaHost,
       twitchCookie: appConfig.twitchCookie,
